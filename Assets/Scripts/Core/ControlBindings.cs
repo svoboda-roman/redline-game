@@ -20,7 +20,9 @@ namespace Redline.Core
         /// <summary>End the run (retry, play again, or abandon) and open the upgrades.</summary>
         Restart,
         /// <summary>Open the pause menu.</summary>
-        Pause
+        Pause,
+        /// <summary>Story: swap the hero (Ronin / Reaper) at a checkpoint.</summary>
+        Swap
     }
 
     /// <summary>Outcome of <see cref="ControlBindings.TryBind"/> or <see cref="ControlBindings.TryClear"/>.</summary>
@@ -62,8 +64,11 @@ namespace Redline.Core
         public static readonly GameAction[] Actions =
         {
             GameAction.MoveLeft, GameAction.MoveRight, GameAction.Jump, GameAction.Attack,
-            GameAction.Slide, GameAction.Hook, GameAction.Restart, GameAction.Pause
+            GameAction.Slide, GameAction.Hook, GameAction.Restart, GameAction.Pause, GameAction.Swap
         };
+
+        /// <summary>Keys offered to an action added after a settings file was saved, first free one wins.</summary>
+        public static readonly string[] SpareKeys = { "Q", "E", "Tab", "C", "V", "F", "G" };
 
         // The keyboard layout the game shipped with before rebinding (RedlineInput's former keys).
         private static readonly string[][] DefaultKeys =
@@ -75,7 +80,8 @@ namespace Redline.Core
             new[] { "S", "DownArrow", "LeftShift" },
             new[] { "K", "X" },
             new[] { "R", "Enter" },
-            new[] { "Escape" }
+            new[] { "Escape" },
+            new[] { "Q" }
         };
 
         private readonly string[][] _keys;
@@ -298,6 +304,7 @@ namespace Redline.Core
                 case GameAction.Hook: return "HOOK";
                 case GameAction.Restart: return "END RUN";
                 case GameAction.Pause: return "PAUSE";
+                case GameAction.Swap: return "SWAP HERO";
                 default: return action.ToString().ToUpperInvariant();
             }
         }
@@ -315,6 +322,7 @@ namespace Redline.Core
                 case GameAction.Hook: return "RB / RT · RMB";
                 case GameAction.Restart: return "SELECT / VIEW";
                 case GameAction.Pause: return "START / OPTIONS";
+                case GameAction.Swap: return "Y / TRIANGLE";
                 default: return "";
             }
         }

@@ -26,6 +26,12 @@
     {"id": 16, "name": "blur",     "ramp": ["#393d42", "#565c63"], "outline": "cool", "flat_band": 0},
     {"id": 17, "name": "feather",  "ramp": ["#0c0c10", "#18181e", "#2a2a33"], "outline": "cool"},
     {"id": 18, "name": "plume",    "ramp": ["#1a1a22", "#2c2c38", "#454555"], "outline": "cool"},
-    {"id": 19, "name": "beak",     "ramp": ["#1c1b1a", "#2e2c2a", "#4a4744"], "outline": "cool"}
+    {"id": 19, "name": "beak",     "ramp": ["#1c1b1a", "#2e2c2a", "#4a4744"], "outline": "cool"},
+    {"id": 20, "name": "bone",     "ramp": ["#8a8477", "#c4bdac", "#e8e2d4"], "outline": "cool"},
+    {"id": 21, "name": "ash",      "ramp": ["#2a2a30", "#45454f", "#6a6a76"], "outline": "cool"},
+    {"id": 22, "name": "ember",    "ramp": ["#ffb347"], "outline": "amber", "priority": 2, "emissive": "r"},
+    {"id": 23, "name": "pinion",   "ramp": ["#2e2218", "#4a3828", "#6e563e"], "outline": "cool"},
+    {"id": 24, "name": "shroud",   "ramp": ["#24221f", "#38342f", "#524c45"], "outline": "cool"},
+    {"id": 25, "name": "pale",     "ramp": ["#6e6a62", "#a29d92", "#cfcabd"], "outline": "cool"}
   ]
 }

@@ -73,6 +73,12 @@ namespace Redline.Game.Render3D.Integration
                 Call("CloseCharacterSelect");
                 yield return Wait(0.3f);
             }
+            // REDLINE_GAME3D_LONGSOAK=<minutes>: play endless on autopilot for that long (game time x3) and log, once a
+            // minute, everything that could pile up over a long session; then exit. Diagnosis only.
+            if (Environment.GetEnvironmentVariable("REDLINE_GAME3D_LONGSOAK") is string soakMin) { yield return LongSoak(float.Parse(soakMin)); Finish(0); yield break; }
+            // REDLINE_GAME3D_SPIKESOAK=<minutes>: the reported case - past the first checkpoint, falling into the nearest spike
+            // pit over and over (real spike damage, real deaths), game time x3; logs once a minute, then exits.
+            if (Environment.GetEnvironmentVariable("REDLINE_GAME3D_SPIKESOAK") is string spikeMin) { yield return SpikeSoak(float.Parse(spikeMin)); Finish(0); yield break; }
             // REDLINE_GAME3D_STORY: story-mode evidence only (start, checkpoints, lever, bridge, lift, fire), then exit.
             if (Environment.GetEnvironmentVariable("REDLINE_GAME3D_STORY") != null) { yield return StoryShots(); Finish(0); yield break; }
             ReportClipImpacts();
@@ -206,12 +212,149 @@ namespace Redline.Game.Render3D.Integration
         /// <summary>Mid-jump framing check: a full jump from flat ground, shot near the apex.</summary>
         /// <summary>A slash and a kill right in front of the player, shot while the blood is in the air.</summary>
         /// <summary>Story mode: the start, then the player put at each key spot (checkpoints, lever, bridge, lift, fire).</summary>
+        /// <summary>Long-session soak (diagnosis of "it gets choppy after an hour"): endless on autopilot at game time x3.</summary>
+        private IEnumerator LongSoak(float minutes)
+        {
+            int CountUi(VisualElement e) { int n = 1; foreach (var c in e.Children()) n += CountUi(c); return n; }
+            // First half: story, dying every 30 s (back to the checkpoint). Second half: endless, dying every 60 s and
+            // carrying on into a new run (as a player would).
+            Call("StartStory");
+            _drive = true;
+            Time.timeScale = 3f;
+            var times = new List<float>(4000);
+            // REDLINE_SOAK_DEATH: seconds between deaths in the story half (endless dies half as often); default 10.
+            float every = float.TryParse(Environment.GetEnvironmentVariable("REDLINE_SOAK_DEATH"), out var ev) ? ev : 10f;
+            float next = 60f, total = 0f, nextDeath = every;
+            bool endless = false;
+            int gc0 = GC.CollectionCount(0), deaths = 0;
+            while (total < minutes * 60f)
+            {
+                float dt = Time.unscaledDeltaTime;
+                total += dt;
+                times.Add(dt * 1000f);
+                var sim = _game.Sim;
+                if (!endless && total >= minutes * 30f)
+                {
+                    endless = true;
+                    Call("ExitStory", new object[] { null });
+                    Call("StartRun");
+                    nextDeath = total + every * 2f;
+                    yield return null;
+                    continue;
+                }
+                sim.Player.InvulnTimer = 1f;
+                if (total >= nextDeath)
+                {
+                    sim.Player.InvulnTimer = 0f;
+                    sim.Player.Hp = 0;
+                    deaths++;
+                    nextDeath = total + (endless ? every * 2f : every);
+                }
+                if (sim.State == SimState.GameOver) { Call("EndRun"); Call("OnUpgradesContinue"); }
+                if (total >= next)
+                {
+                    next += 60f;
+                    times.Sort();
+                    float avg = 0f; foreach (var x in times) avg += x; avg /= Mathf.Max(1, times.Count);
+                    int ui = 0;
+                    foreach (var d in UnityEngine.Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) if (d.rootVisualElement != null) ui += CountUi(d.rootVisualElement);
+                    int gos = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length;
+                    Debug.Log($"[LongSoak] min {total / 60f:F0} (game {Time.time / 60f:F0} min): avgMs={avg:F1} p95Ms={times[(int)(times.Count * 0.95f)]:F1} maxMs={times[times.Count - 1]:F1} " +
+                              $"objects={gos} ui={ui} materials={Resources.FindObjectsOfTypeAll<Material>().Length} meshes={Resources.FindObjectsOfTypeAll<Mesh>().Length} " +
+                              $"textures={Resources.FindObjectsOfTypeAll<Texture>().Length} audioClips={Resources.FindObjectsOfTypeAll<AudioClip>().Length} heapMB={GC.GetTotalMemory(false) / (1024 * 1024)} " +
+                              $"monoMB={UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / (1024 * 1024)} allocMB={UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024 * 1024)} gen0GCs={GC.CollectionCount(0) - gc0} " +
+                              $"mode={(endless ? "endless" : "story")} deaths={deaths} wave={sim.WaveIndex + 1} enemies={sim.Enemies.Count} shots={sim.Projectiles.Count} elapsed={sim.Elapsed:F0}");
+                    times.Clear();
+                    gc0 = GC.CollectionCount(0);
+                }
+                yield return null;
+            }
+            Time.timeScale = 1f;
+        }
+
+        /// <summary>The reported long session: dying in a spike pit near the first checkpoint for <paramref name="minutes"/>.</summary>
+        private IEnumerator SpikeSoak(float minutes)
+        {
+            int CountUi(VisualElement e) { int n = 1; foreach (var c in e.Children()) n += CountUi(c); return n; }
+            Call("StartStory");
+            _drive = false;
+            yield return Wait(0.5f);
+            var sim = _game.Sim;
+            var cp = sim.Map.Story.Checkpoints[0];
+            sim.RespawnPlayer(cp);                     // reach the first checkpoint (hook unlocked, respawns here)
+            yield return Wait(0.5f);
+            // The nearest spike with two open cells above it.
+            var map = sim.Map;
+            (int x, int y) pit = (-1, -1);
+            float best = float.MaxValue;
+            for (int y = 1; y < map.Height - 3; y++)
+                for (int x = 1; x < map.Width - 1; x++)
+                {
+                    if (map.Get(x, y) != Tile.Spike || map.Get(x, y + 1) != Tile.Empty || map.Get(x, y + 2) != Tile.Empty) continue;
+                    float d = Mathf.Abs(x - cp.X) + Mathf.Abs(y - cp.Y);
+                    if (d < best) { best = d; pit = (x, y); }
+                }
+            Debug.Log($"[SpikeSoak] checkpoint {cp.X:F0},{cp.Y:F0} pit {pit.x},{pit.y} (distance {best:F0})");
+            Time.timeScale = 3f;
+            var times = new List<float>(4000);
+            float next = 60f, total = 0f, drop = 0f;
+            int gc0 = GC.CollectionCount(0), deaths = 0, hurts = 0;
+            while (total < minutes * 60f)
+            {
+                float dt = Time.unscaledDeltaTime;
+                total += dt;
+                times.Add(dt * 1000f);
+                foreach (var ev in sim.Events)
+                {
+                    if (ev.Type == SimEventType.PlayerHurt) hurts++;
+                    if (ev.Type == SimEventType.StoryRespawn) { deaths++; drop = 0.3f; }
+                }
+                // After a respawn (and every so often), drop the player onto the spikes again.
+                drop -= Time.deltaTime;
+                if (drop <= 0f && pit.x >= 0)
+                {
+                    sim.Player.X = pit.x + 0.5f;
+                    sim.Player.Y = pit.y + 2.2f;
+                    sim.Player.Vx = 0f;
+                    drop = 1.2f;
+                }
+                if (total >= next)
+                {
+                    next += 60f;
+                    times.Sort();
+                    float avg = 0f; foreach (var x in times) avg += x; avg /= Mathf.Max(1, times.Count);
+                    int ui = 0;
+                    foreach (var d in UnityEngine.Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) if (d.rootVisualElement != null) ui += CountUi(d.rootVisualElement);
+                    int gos = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length;
+                    int rends = 0; foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.enabled && r.gameObject.activeInHierarchy) rends++;
+                    int playing = 0; foreach (var a in UnityEngine.Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None)) if (a.isPlaying) playing++;
+                    Debug.Log($"[SpikeSoak] min {total / 60f:F0} (game {Time.time / 60f:F0} min): avgMs={avg:F1} p95Ms={times[(int)(times.Count * 0.95f)]:F1} maxMs={times[times.Count - 1]:F1} " +
+                              $"objects={gos} activeRenderers={rends} audioPlaying={playing} ui={ui} materials={Resources.FindObjectsOfTypeAll<Material>().Length} " +
+                              $"meshes={Resources.FindObjectsOfTypeAll<Mesh>().Length} heapMB={GC.GetTotalMemory(false) / (1024 * 1024)} allocMB={UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024 * 1024)} " +
+                              $"gen0GCs={GC.CollectionCount(0) - gc0} deaths={deaths} hurts={hurts} enemies={sim.Enemies.Count} hp={sim.Player.Hp}");
+                    times.Clear();
+                    gc0 = GC.CollectionCount(0);
+                }
+                yield return null;
+            }
+            Time.timeScale = 1f;
+        }
+
         private IEnumerator StoryShots()
         {
             Call("StartStory");
             _drive = false;
             yield return Wait(1.5f);
             yield return Shot(Prefix + "story-start.png");
+            // A teaching pop-up (captures never trigger them on their own): shown, shot, closed.
+            var tipsField = typeof(RedlineGame).GetField("_tips", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (tipsField?.GetValue(_game) is StoryTips tips)
+            {
+                tips.Show(StoryTip.Checkpoint);
+                yield return Wait(0.3f);
+                yield return Shot(Prefix + "story-tip.png");
+                tips.Hide();
+            }
             var sim = _game.Sim;
             var s = sim.Map.Story;
             var spots = new List<(string name, Vec2 at)>();
@@ -260,6 +403,56 @@ namespace Redline.Game.Render3D.Integration
                 }
                 yield return Shot(Prefix + name + ".png");
             }
+            if (sim.Boss != null) yield return EpilogueShots(sim);
+        }
+
+        /// <summary>
+        /// The story epilogue (RedlineGame.Epilogue.cs): Bill is killed outright, then each beat is shot as it plays - the
+        /// Angel of Death arriving, speaking, burning the corpse, threatening, the Reaper rising and joining - and finally
+        /// the "SWAP TO REAPER" prompt at a checkpoint of a fresh story run. Nothing is saved (CaptureRun).
+        /// </summary>
+        private IEnumerator EpilogueShots(RedlineSim sim)
+        {
+            var b = sim.Boss;
+            sim.RespawnPlayer(new Vec2(b.RoomMinX + (b.RoomMaxX - b.RoomMinX) * 0.3f, b.FloorY));
+            sim.Player.InvulnTimer = 99f;
+            foreach (var t in b.Tentacles) t.Severed = true;
+            b.Hp = 0f;
+            b.Move = BossMove.Dying;
+            b.MoveTime = 0f;
+            var epi = typeof(RedlineGame).GetField("_epi", BindingFlags.Instance | BindingFlags.NonPublic);
+            string Step() => epi?.GetValue(_game)?.ToString() ?? "";
+            IEnumerator Until(string step, float max)
+            {
+                for (float g = max; Step() != step && g > 0f; g -= Time.unscaledDeltaTime) yield return null;
+            }
+            var beats = new (string step, float after, string file)[]
+            {
+                ("Descend", 1.2f, "story-epi-descend"),
+                ("Arrive", 1.4f, "story-epi-speak"),
+                ("Strike", 0.3f, "story-epi-strike"),
+                ("Burn", 1.4f, "story-epi-burn"),
+                ("Threat", 2.6f, "story-epi-threat"),
+                ("Rise", 0.9f, "story-epi-rise"),
+                ("Rise", 1.6f, "story-epi-getup"),
+                ("Join", 1.0f, "story-epi-join"),
+                ("Join", 8.5f, "story-epi-thanks"),
+            };
+            foreach (var (step, after, file) in beats)
+            {
+                yield return Until(step, 30f);
+                yield return Wait(after);
+                yield return Shot(Prefix + file + ".png");
+            }
+            yield return Until("Off", 20f);
+            yield return Wait(0.5f);
+            // A new story run as the Ronin, standing at the first checkpoint: the swap prompt.
+            Call("StartStory");
+            yield return Wait(0.5f);
+            var s2 = _game.Sim;
+            s2.RestoreStoryProgress(0, 0);
+            yield return Wait(1.2f);
+            yield return Shot(Prefix + "story-swap-hint.png");
         }
 
         private IEnumerator BloodShot()

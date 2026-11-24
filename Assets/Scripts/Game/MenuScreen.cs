@@ -39,6 +39,7 @@ namespace Redline.Game
         private int _openedFrame = -1;
         private CreditsScreen _credits;
         private bool _creditsAdded;
+        private bool _keyArt;
 
         /// <summary>The screen name given to <see cref="Init"/> ("MainMenu" for the main menu).</summary>
         public string ScreenName { get; private set; }
@@ -63,18 +64,38 @@ namespace Redline.Game
             ScreenName = screenName;
             _settings = MenuKit.CreatePanel(screenName + "PanelSettings", sortingOrder);
             Root = MenuKit.CreateRoot(transform, _settings, screenName, neonTitle ? MenuKit.OpaqueOverlay : MenuKit.Overlay);
-            // Title menu: dense ground under the left text column, the live level clear on the right.
-            if (neonTitle) MenuKit.ApplyScrim(Root, 0.97f, 0.06f, 0.56f, 0.9f); // dense past the hint line's end (~51 %)
+            // The title screens (main menu, story menu) sit on the key art: the Ronin and the Reaper under the blood
+            // moon, with the brush-stroke title top left and the items as dark bars (the art fades dark on the left).
+            _keyArt = neonTitle && (screenName == "MainMenu" || screenName == "StoryMenu");
+            if (_keyArt) ApplyKeyArt(Root);
+            // Other title menus: dense ground under the left text column, the live level clear on the right.
+            else if (neonTitle) MenuKit.ApplyScrim(Root, 0.97f, 0.06f, 0.56f, 0.9f); // dense past the hint line's end (~51 %)
 
             var column = new VisualElement();
             column.style.alignItems = Align.FlexStart;
             column.pickingMode = PickingMode.Ignore;
             Root.Add(column);
 
-            // Heading 16 T, left; the main menu title is the same size (no logo art, no glow).
-            var heading = MenuKit.Text(title, MenuKit.Black, MenuKit.Heading, UiTheme.Orange);
-            heading.style.marginBottom = 4f * MenuKit.T * 3f;
-            column.Add(heading);
+            var logo = _keyArt ? Resources.Load<Texture2D>("UI/redline_title") : null;
+            if (logo != null)
+            {
+                logo.filterMode = FilterMode.Point;
+                float scale = screenName == "MainMenu" ? 1.45f : 1.0f;
+                var img = new VisualElement { pickingMode = PickingMode.Ignore, name = "TitleArt" };
+                img.style.width = logo.width * scale;
+                img.style.height = logo.height * scale;
+                img.style.backgroundImage = new StyleBackground(logo);
+                img.style.marginLeft = -6f * MenuKit.T;   // the brush art has its own transparent margin
+                img.style.marginBottom = 6f * MenuKit.T;
+                column.Add(img);
+            }
+            // Heading 16 T, left (the main menu shows only the title art).
+            if (logo == null || screenName != "MainMenu")
+            {
+                var heading = MenuKit.Text(title, MenuKit.Black, MenuKit.Heading, UiTheme.Orange);
+                heading.style.marginBottom = 4f * MenuKit.T * 3f;
+                column.Add(heading);
+            }
 
             _notice = MenuKit.Text("", MenuKit.Bold, MenuKit.Label, UiTheme.Bone);
             _notice.style.marginBottom = 4f * MenuKit.T;
@@ -111,6 +132,15 @@ namespace Redline.Game
             b.style.minWidth = 90f * MenuKit.T;
             b.style.whiteSpace = WhiteSpace.NoWrap;
             b.style.flexShrink = 0f;
+            if (_keyArt)
+            {
+                b.style.minWidth = 130f * MenuKit.T;
+                b.style.height = 15f * MenuKit.T;
+                b.style.marginBottom = 2f * MenuKit.T;
+                b.style.paddingLeft = 6f * MenuKit.T;
+                b.style.fontSize = MenuKit.Label + 8;
+                b.style.borderLeftWidth = 2f * MenuKit.T;
+            }
             b.RegisterCallback<PointerEnterEvent>(_ => Select(index));
             _buttons.Add(b);
             _labels.Add(label);
@@ -165,6 +195,23 @@ namespace Redline.Game
             else if (_nav.Cancel) Cancelled?.Invoke();
         }
 
+        /// <summary>Full-screen key art (Resources/UI/keyart) behind the menu, cropped to fill, kept as hard pixels.</summary>
+        private static void ApplyKeyArt(VisualElement root)
+        {
+            var art = Resources.Load<Texture2D>("UI/keyart");
+            if (art == null)
+            {
+                MenuKit.ApplyScrim(root, 0.97f, 0.06f, 0.56f, 0.9f);
+                return;
+            }
+            art.filterMode = FilterMode.Point;
+            root.style.backgroundColor = UiTheme.Ground;
+            root.style.backgroundImage = new StyleBackground(art);
+            root.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+            root.style.justifyContent = Justify.FlexStart;
+            root.style.paddingTop = 110f;
+        }
+
         private void OpenCredits()
         {
             if (_credits == null)
@@ -195,7 +242,14 @@ namespace Redline.Game
         private void Refresh()
         {
             for (int i = 0; i < _buttons.Count; i++)
+            {
                 MenuKit.StyleButton(_buttons[i], _labels[i], MenuKit.Steel, i == _selected, i == _selected);
+                if (!_keyArt) continue;
+                // Into-the-Breach-style bars: dark translucent rows, the selected one blood red with a bright edge.
+                bool sel = i == _selected;
+                _buttons[i].style.backgroundColor = sel ? UiTheme.WithAlpha(UiTheme.Blood, 0.92f) : UiTheme.WithAlpha(UiTheme.Ground, 0.72f);
+                _buttons[i].style.borderLeftColor = sel ? UiTheme.BloodBright : UiTheme.WithAlpha(UiTheme.Blood, 0.55f);
+            }
             SelectionChanged?.Invoke(_selected);
         }
 

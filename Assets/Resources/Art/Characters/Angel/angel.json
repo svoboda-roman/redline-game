@@ -1,0 +1,535 @@
+{
+ "name": "angel",
+ "ppu": 48.0,
+ "cell": {
+  "w": 250,
+  "h": 230
+ },
+ "atlas": {
+  "w": 1514,
+  "h": 930
+ },
+ "padding": 2,
+ "rect_origin": "bottom-left (Unity sprite rect convention); pivot normalised within the rect",
+ "pivot_note": "ground below her centre; she hovers about 0.3 above it, faces right and mostly toward the camera",
+ "bake_note": "3D-lit bake (tools/art/common/bake_char.py): unlit material albedo, area-filtered, hard alpha; no toon bands, rim or outline (same material language as the ronin)",
+ "textures": {
+  "color": "angel_color.png",
+  "normal": "angel_normal.png",
+  "emissive": "angel_emissive.png"
+ },
+ "normal_encoding": "view-space normal: R=+X right, G=+Y up, B=toward camera; transparent texels (128,128,255,0)",
+ "emissive_encoding": "R = blade core + outer flames, G = eyes + heart, B = flame cores; A = 255 where any mask is set",
+ "animations": [
+  {
+   "name": "idle",
+   "fps": 8,
+   "loop": true,
+   "frames": [
+    "angel_idle_00",
+    "angel_idle_01",
+    "angel_idle_02",
+    "angel_idle_03",
+    "angel_idle_04",
+    "angel_idle_05"
+   ]
+  },
+  {
+   "name": "fly",
+   "fps": 10,
+   "loop": true,
+   "frames": [
+    "angel_fly_00",
+    "angel_fly_01",
+    "angel_fly_02",
+    "angel_fly_03",
+    "angel_fly_04",
+    "angel_fly_05"
+   ]
+  },
+  {
+   "name": "raise",
+   "fps": 8,
+   "loop": false,
+   "frames": [
+    "angel_raise_00",
+    "angel_raise_01",
+    "angel_raise_02",
+    "angel_raise_03",
+    "angel_raise_04",
+    "angel_raise_05"
+   ]
+  },
+  {
+   "name": "strike",
+   "fps": 14,
+   "loop": false,
+   "frames": [
+    "angel_strike_00",
+    "angel_strike_01",
+    "angel_strike_02",
+    "angel_strike_03",
+    "angel_strike_04",
+    "angel_strike_05"
+   ]
+  }
+ ],
+ "frames": [
+  {
+   "name": "angel_idle_00",
+   "anim": "idle",
+   "index": 0,
+   "rect": {
+    "x": 2,
+    "y": 698,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_idle_01",
+   "anim": "idle",
+   "index": 1,
+   "rect": {
+    "x": 254,
+    "y": 698,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_idle_02",
+   "anim": "idle",
+   "index": 2,
+   "rect": {
+    "x": 506,
+    "y": 698,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_idle_03",
+   "anim": "idle",
+   "index": 3,
+   "rect": {
+    "x": 758,
+    "y": 698,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_idle_04",
+   "anim": "idle",
+   "index": 4,
+   "rect": {
+    "x": 1010,
+    "y": 698,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_idle_05",
+   "anim": "idle",
+   "index": 5,
+   "rect": {
+    "x": 1262,
+    "y": 698,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_fly_00",
+   "anim": "fly",
+   "index": 0,
+   "rect": {
+    "x": 2,
+    "y": 466,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_fly_01",
+   "anim": "fly",
+   "index": 1,
+   "rect": {
+    "x": 254,
+    "y": 466,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_fly_02",
+   "anim": "fly",
+   "index": 2,
+   "rect": {
+    "x": 506,
+    "y": 466,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_fly_03",
+   "anim": "fly",
+   "index": 3,
+   "rect": {
+    "x": 758,
+    "y": 466,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_fly_04",
+   "anim": "fly",
+   "index": 4,
+   "rect": {
+    "x": 1010,
+    "y": 466,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_fly_05",
+   "anim": "fly",
+   "index": 5,
+   "rect": {
+    "x": 1262,
+    "y": 466,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_raise_00",
+   "anim": "raise",
+   "index": 0,
+   "rect": {
+    "x": 2,
+    "y": 234,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_raise_01",
+   "anim": "raise",
+   "index": 1,
+   "rect": {
+    "x": 254,
+    "y": 234,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_raise_02",
+   "anim": "raise",
+   "index": 2,
+   "rect": {
+    "x": 506,
+    "y": 234,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_raise_03",
+   "anim": "raise",
+   "index": 3,
+   "rect": {
+    "x": 758,
+    "y": 234,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_raise_04",
+   "anim": "raise",
+   "index": 4,
+   "rect": {
+    "x": 1010,
+    "y": 234,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_raise_05",
+   "anim": "raise",
+   "index": 5,
+   "rect": {
+    "x": 1262,
+    "y": 234,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_strike_00",
+   "anim": "strike",
+   "index": 0,
+   "rect": {
+    "x": 2,
+    "y": 2,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_strike_01",
+   "anim": "strike",
+   "index": 1,
+   "rect": {
+    "x": 254,
+    "y": 2,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_strike_02",
+   "anim": "strike",
+   "index": 2,
+   "rect": {
+    "x": 506,
+    "y": 2,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_strike_03",
+   "anim": "strike",
+   "index": 3,
+   "rect": {
+    "x": 758,
+    "y": 2,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_strike_04",
+   "anim": "strike",
+   "index": 4,
+   "rect": {
+    "x": 1010,
+    "y": 2,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  },
+  {
+   "name": "angel_strike_05",
+   "anim": "strike",
+   "index": 5,
+   "rect": {
+    "x": 1262,
+    "y": 2,
+    "w": 250,
+    "h": 230
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.126087
+   },
+   "pivot_px": {
+    "x": 125,
+    "y": 29
+   }
+  }
+ ]
+}

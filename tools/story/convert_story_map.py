@@ -33,6 +33,44 @@ LEGEND = {  # colour -> (char, priority); higher priority wins inside a 2x2 bloc
 S = 1
 
 
+def boss_corridor(grid):
+    """User's edit (2026-11-24): the way up to Big Tentacle Bill is a plain wall-jump corridor - two straight walls
+    as wide as the boss gate, no ledges, steps or notches - from the long hall's ceiling to the hole in the arena floor.
+    The boss gate is the gate run nearest the boss marker (B) by x."""
+    th, tw = len(grid), len(grid[0])
+    bm = [(x, y) for y in range(th) for x in range(tw) if grid[y][x] == 'B']
+    gates = [(x, y) for y in range(th) for x in range(tw) if grid[y][x] == 'G']
+    if not bm or not gates:
+        return
+    bx, by = bm[0]
+    gx, gy = min(gates, key=lambda c: abs(c[0] - bx) + 0.01 * c[1])
+    x0 = x1 = gx
+    while grid[gy][x0 - 1] == 'G':
+        x0 -= 1
+    while grid[gy][x1 + 1] == 'G':
+        x1 += 1
+    # Up from the gate: straight walls until the arena floor (the first row with arena air right of the corridor),
+    # then the floor's lip over the hole is opened too, so the walls run on into the arena without a 1-tile bump.
+    y = gy - 1
+    while y > by and grid[y][x1 + 1] != '.':
+        for x in range(x0, x1 + 1):
+            grid[y][x] = '.'
+        for x in (x0 - 2, x0 - 1, x1 + 1, x1 + 2):
+            grid[y][x] = '#'
+        y -= 1
+    for x in range(x0, x1 + 1):
+        grid[y][x] = '.'
+    # Down from the gate: straight walls until the hall's ceiling opens out.
+    y = gy + 1
+    while y < th - 1 and grid[y][x1 + 3] != '.':
+        for x in range(x0, x1 + 1):
+            grid[y][x] = '.'
+        for x in (x0 - 2, x0 - 1, x1 + 1, x1 + 2):
+            grid[y][x] = '#'
+        y += 1
+    print('boss corridor x', (x0, x1), 'gate row', gy)
+
+
 def main(src, out):
     im = Image.open(src).convert('RGBA')
     W, H = im.size
@@ -205,6 +243,7 @@ def main(src, out):
                 if grid[fy - up][x] == '.':
                     grid[fy - up][x] = '#'
         print('boss arena', (lx, rx), 'floor row', fy, 'platforms added')
+    boss_corridor(grid)
     # The lift track is drawn dotted too: one solid block of '|' over its bounding box (one lift, not many).
     lift = [(x, y) for y in range(th) for x in range(tw) if grid[y][x] == '|']
     if lift:

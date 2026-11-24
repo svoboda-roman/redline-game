@@ -120,6 +120,15 @@ namespace Redline.Game.Render3D.Integration
             Sync(null, boss, 0f);
         }
 
+        /// <summary>
+        /// 0..1: the Angel of Death's fire consuming the corpse (story epilogue). The flesh chars black and the body
+        /// shrinks into a low smouldering mound of ash on the floor.
+        /// </summary>
+        public float Burn;
+
+        private static readonly Color Char = new Color(0.035f, 0.025f, 0.03f);
+        private static readonly Color Ember = new Color(0.55f, 0.12f, 0.03f);
+
         /// <summary>Follows the sim (call every frame).</summary>
         public void Sync(RedlineSim sim, float time) => Sync(sim, sim?.Boss, time);
 
@@ -134,6 +143,15 @@ namespace Redline.Game.Render3D.Integration
             _body.localScale = new Vector3(mirror, 1f, 1f) * breathe * (1f - 0.35f * sink);
             float roll = b.Move == BossMove.Leap || b.Move == BossMove.Spin ? -b.SpinAngle * 0.15f : 0f;
             _body.localRotation = Quaternion.Euler(0f, 0f, dying ? Mathf.Sin(time * 25f) * 6f * (1f - sink) : roll);
+            if (Burn > 0f)
+            {
+                // Charred and collapsing: flattened, shrunk, settled onto the floor.
+                float k = Mathf.SmoothStep(0f, 1f, Burn);
+                float s = (1f - 0.35f * sink) * Mathf.Lerp(1f, 0.42f, k);
+                _body.localScale = new Vector3(mirror * s * Mathf.Lerp(1f, 1.25f, k), s * Mathf.Lerp(1f, 0.45f, k), s);
+                _body.localPosition = new Vector3(b.Body.X, Mathf.Lerp(b.Body.Y, b.FloorY - b.Radius * 0.2f, k), 0.6f);
+                _body.localRotation = Quaternion.identity;
+            }
             // The eye tracks the player.
             if (sim != null)
             {
@@ -142,15 +160,27 @@ namespace Redline.Game.Render3D.Integration
             }
             float flash = b.Flash;
             var tint = Color.Lerp(Flesh, HitTint, flash);
-            _mpb.SetColor(BaseColorId, tint);
-            _bodyRenderers[0].SetPropertyBlock(_mpb);
+            if (Burn > 0f)
+            {
+                // Glowing embers first, then black char.
+                float glow = Mathf.Clamp01(1f - Mathf.Abs(Burn - 0.35f) * 2.5f);
+                tint = Color.Lerp(Color.Lerp(Flesh, Char, Mathf.Clamp01(Burn * 1.6f)), Ember * (0.7f + 0.3f * Mathf.Sin(time * 17f)), glow);
+                _mpb.SetColor(BaseColorId, tint);
+                for (int i = 0; i < _bodyRenderers.Length; i++) _bodyRenderers[i].SetPropertyBlock(_mpb);
+            }
+            else
+            {
+                _mpb.SetColor(BaseColorId, tint);
+                _bodyRenderers[0].SetPropertyBlock(_mpb);
+            }
 
             for (int i = 0; i < b.Tentacles.Length; i++)
             {
                 var t = b.Tentacles[i];
                 bool on = !t.Severed && !dying;
                 var stump = _stumps[i];
-                if (stump.gameObject.activeSelf != t.Severed) stump.gameObject.SetActive(t.Severed);
+                bool stumpOn = t.Severed && Burn < 0.5f;   // the fire takes the stumps too
+                if (stump.gameObject.activeSelf != stumpOn) stump.gameObject.SetActive(stumpOn);
                 if (t.Severed)
                     stump.localPosition = new Vector3(b.Body.X + t.RootOffset.X * 1.15f, b.Body.Y + t.RootOffset.Y * 1.15f, 0f);
                 var segColor = Color.Lerp(Flesh, HitTint, t.Flash);

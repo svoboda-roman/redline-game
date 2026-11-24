@@ -118,6 +118,27 @@ namespace Redline.Game.Render3D.Actors3D
             if (count >= 8) Star(at, Color.Lerp(color, Color.white, 0.6f), 0.5f + 0.03f * count);
         }
 
+        /// <summary>
+        /// Fire: tiny glowing embers that drift up and sideways and fade (negative gravity: the heat lifts them), and for
+        /// every other one a small soft flame lick rising from the point. <paramref name="rise"/> is the upward speed.
+        /// </summary>
+        public void Embers(Vector2 at, Color color, int count, float rise)
+        {
+            var hot = Color.Lerp(color, Color.white, 0.1f) * (EmberHdr * 0.6f);
+            hot.a = 1f;
+            var lick = color * GlowHdr;
+            lick.a = 0.55f;
+            for (int i = 0; i < count; i++)
+            {
+                var v = new Vector2(Random.Range(-0.7f, 0.7f), rise * Random.Range(0.6f, 1.3f));
+                float s = Random.Range(0.06f, 0.11f);
+                Spawn(Solid, null, at, -0.12f, v, hot, new Vector2(s, s), Random.Range(0.45f, 0.9f), -1.5f, 1.2f, 0f, 0f, false, true, 0.2f);
+                if (i % 2 == 0)
+                    Spawn(Glow, null, at, -0.11f, new Vector2(v.x * 0.3f, rise * 0.7f), lick, new Vector2(0.32f, 0.42f),
+                        Random.Range(0.18f, 0.3f), 0f, 0.5f, 0f, -0.8f, false, true, 0.2f);
+            }
+        }
+
         private void Star(Vector2 at, Color color, float size)
         {
             var c = color * SparkHdr;

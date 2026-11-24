@@ -273,6 +273,61 @@ namespace Redline.Core
                 if (!_map.Story.GateHasLever(i)) OpenGate(i);
         }
 
+        /// <summary>Bit i set when lever i has been pulled (what a save keeps).</summary>
+        public int LeverMask
+        {
+            get
+            {
+                int m = 0;
+                for (int i = 0; i < _leverPulled.Length && i < 31; i++) if (_leverPulled[i]) m |= 1 << i;
+                return m;
+            }
+        }
+
+        /// <summary>
+        /// Continues a saved story: the levers in <paramref name="leverMask"/> are pulled (their gates open), and with a
+        /// <paramref name="checkpoint"/> of 0 or more the hook is unlocked and the player stands at that checkpoint (the
+        /// place they come back to when they die). No events are emitted. Out-of-range values are ignored.
+        /// </summary>
+        /// <example><code>sim.RestoreStoryProgress(save.StoryCheckpoint, save.StoryLevers);</code></example>
+        public void RestoreStoryProgress(int checkpoint, int leverMask)
+        {
+            var s = _map.Story;
+            if (s == null) return;
+            for (int i = 0; i < s.Levers.Count && i < 31; i++)
+            {
+                if ((leverMask & (1 << i)) == 0 || _leverPulled[i]) continue;
+                _leverPulled[i] = true;
+                if (i == 0) LeverPulled = true;
+                int g = s.LeverGate[i];
+                if (g < 0 || g >= _gateOpen.Length || _gateOpen[g]) continue;
+                _gateOpen[g] = true;
+                foreach (var c in s.Gates[g]) _map.Set(c.x, c.y, Tile.Empty);
+            }
+            if (checkpoint < 0 || checkpoint >= s.Checkpoints.Count) return;
+            StoryCheckpoint = checkpoint;
+            HookUnlocked = true;
+            RespawnPlayer(s.Checkpoints[checkpoint]);
+        }
+
+        /// <summary>
+        /// Index of the reached checkpoint (0..<see cref="StoryCheckpoint"/>) the player is standing at - alive, on the
+        /// ground, within 1.6 across and 1.5 up or down of its lantern - or -1. Story heroes swap there.
+        /// </summary>
+        /// <example><code>if (sim.CheckpointAtPlayer() >= 0) hud.SetHint("Q  SWAP TO REAPER");</code></example>
+        public int CheckpointAtPlayer()
+        {
+            var s = _map.Story;
+            var p = Player;
+            if (s == null || !p.Grounded || p.Hp <= 0 || State != SimState.Story) return -1;
+            for (int i = 0; i <= StoryCheckpoint && i < s.Checkpoints.Count; i++)
+            {
+                var cp = s.Checkpoints[i];
+                if (MathF.Abs(p.X - cp.X) < 1.6f && MathF.Abs(p.Y - cp.Y) < 1.5f) return i;
+            }
+            return -1;
+        }
+
         /// <summary>True when lever <paramref name="i"/> has been pulled.</summary>
         public bool LeverPulledAt(int i) => i >= 0 && i < _leverPulled.Length && _leverPulled[i];
 

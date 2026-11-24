@@ -92,6 +92,127 @@ namespace Redline.Tests
         }
 
         [Test]
+        public void RestoreProgress_PutsPlayerAtCheckpoint_WithHook_AndOpensSavedGates()
+        {
+            var map = Room(Basic);
+            var sim = Sim(map);
+            int gx = map.Story.Gates[0][0].x, gy = map.Story.Gates[0][0].y;
+            sim.RestoreStoryProgress(0, 1);
+            Assert.AreEqual(0, sim.StoryCheckpoint);
+            Assert.IsTrue(sim.HookUnlocked);
+            Assert.AreEqual(map.Story.Checkpoints[0].X, sim.Player.X, 0.01f);
+            Assert.IsTrue(sim.LeverPulled);
+            Assert.IsTrue(sim.GateOpen(0));
+            Assert.IsFalse(map.IsSolid(gx, gy));
+            Assert.AreEqual(1, sim.LeverMask);
+        }
+
+        [Test]
+        public void CheckpointAtPlayer_OnlyAtAReachedCheckpoint_OnTheGround()
+        {
+            var map = Room(Basic);
+            var sim = Sim(map);
+            Run(sim, 0.5f);
+            Assert.AreEqual(-1, sim.CheckpointAtPlayer(), "no checkpoint reached yet");
+            sim.RestoreStoryProgress(0, 0);
+            Run(sim, 0.5f);
+            Assert.AreEqual(0, sim.CheckpointAtPlayer(), "standing at the reached checkpoint");
+            sim.Step(new InputFrame { JumpPressed = true, JumpHeld = true }, Dt);
+            for (int i = 0; i < 10; i++) sim.Step(new InputFrame { JumpHeld = true }, Dt);
+            Assert.AreEqual(-1, sim.CheckpointAtPlayer(), "not while in the air");
+            Run(sim, 1.5f);
+            Walk(sim, map.Story.Checkpoints[0].X + 4f);
+            Run(sim, 0.5f);
+            Assert.AreEqual(-1, sim.CheckpointAtPlayer(), "not away from it");
+        }
+
+        [Test]
+        public void Story01_BossCorridor_IsPlainWalls_AndClimbableByWallJumps()
+        {
+            // Arrange: the real map, at the last checkpoint with every lever pulled (the boss gate open).
+            var map = TileMap.Parse(ReadResource("Story01.txt"));
+            var sim = Sim(map);
+            int levers = (1 << map.Story.Levers.Count) - 1;
+            sim.RestoreStoryProgress(map.Story.Checkpoints.Count - 1, levers);
+            var b = sim.Boss;
+            Assert.IsNotNull(b);
+
+            // The corridor up to the arena: every row has the same walls (no ledges or steps inside).
+            int x0 = 207, x1 = 211;
+            for (int y = (int)b.FloorY - 2; y > (int)b.FloorY - 30; y--)
+            {
+                if (map.Get(x0, y) == Tile.Empty && map.Get(x0 - 1, y) == Tile.Empty) break;   // the hall below
+                Assert.IsTrue(map.IsSolid(x0 - 1, y) && map.IsSolid(x1 + 1, y), "straight walls at y " + y);
+                for (int x = x0; x <= x1; x++) Assert.IsFalse(map.IsSolid(x, y), "nothing inside the corridor at " + x + "," + y);
+            }
+
+            // Act: a simple bot - stand under the corridor, jump at the right wall, then kick off wall to wall.
+            sim.Player.InvulnTimer = 999f;
+            int dir = 1;
+            float cx = (x0 + x1 + 1) * 0.5f;
+            for (int i = 0; i < 2400 && b.Move == BossMove.Dormant && sim.Player.Y < b.FloorY; i++)
+            {
+                var p = sim.Player;
+                var input = new InputFrame();
+                if (p.Grounded && p.Y < b.FloorY - 10f)
+                {
+                    float dx = cx - p.X;
+                    if (System.Math.Abs(dx) > 0.4f) input.MoveX = System.Math.Sign(dx);
+                    else { input.JumpPressed = true; input.JumpHeld = true; input.MoveX = dir; }
+                }
+                else
+                {
+                    input.MoveX = dir;
+                    input.JumpHeld = true;
+                    if (p.WallDir == dir && p.Vy < 3f) { input.JumpPressed = true; dir = -dir; }
+                }
+                sim.Step(input, Dt);
+                p.InvulnTimer = 999f;
+            }
+
+            // Assert: up in the arena (or the boss woke up on the way in).
+            Assert.IsTrue(b.Move != BossMove.Dormant || sim.Player.Y >= b.FloorY - 0.1f,
+                "wall jumps reach the arena; player at " + sim.Player.X + "," + sim.Player.Y + ", arena floor " + b.FloorY);
+        }
+
+        [Test]
+        public void RestoreProgress_NoCheckpoint_IsANewStory()
+        {
+            var sim = Sim(Room(Basic));
+            sim.RestoreStoryProgress(-1, 0);
+            Assert.AreEqual(-1, sim.StoryCheckpoint);
+            Assert.IsFalse(sim.HookUnlocked);
+            Assert.AreEqual(sim.Map.PlayerStart.X, sim.Player.X, 0.01f);
+        }
+
+        [Test]
+        public void Tips_MovementFirst_ThenWhatIsNear_EachOnce()
+        {
+            var map = Room(
+                "##############################",
+                "#............................#",
+                "#............................#",
+                "#............................#",
+                "#............................#",
+                "#............................#",
+                "#P.......^^.....C......L.....#",
+                "##############################");
+            var sim = Sim(map);
+            Assert.IsNull(StoryTipRules.Due(sim, 0, 0.1f), "not in the very first moment");
+            Assert.AreEqual(StoryTip.Move, StoryTipRules.Due(sim, 0, 1f));
+            int shown = StoryTipRules.Bit(StoryTip.Move);
+            sim.Player.X = 7f;
+            Assert.AreEqual(StoryTip.Spikes, StoryTipRules.Due(sim, shown, 2f), "spikes close by");
+            shown |= StoryTipRules.Bit(StoryTip.Spikes);
+            Walk(sim, 16.6f);
+            Assert.AreEqual(StoryTip.Checkpoint, StoryTipRules.Due(sim, shown, 5f), "first checkpoint: the hook");
+            shown |= StoryTipRules.Bit(StoryTip.Checkpoint);
+            Assert.AreEqual(StoryTip.Lever, StoryTipRules.Due(sim, shown, 6f), "lever within reach");
+            shown |= StoryTipRules.Bit(StoryTip.Lever);
+            Assert.IsNull(StoryTipRules.Due(sim, shown, 7f), "nothing new: no tip");
+        }
+
+        [Test]
         public void Death_RespawnsAtLastCheckpoint_NoGameOver()
         {
             var sim = Sim(Room(Basic));

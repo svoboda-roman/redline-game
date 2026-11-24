@@ -156,7 +156,7 @@ namespace Redline.Game
         /// <summary>Marks a row element selected: the inverse orange selection bar (caller recolours its text).</summary>
         public static void SelectRow(VisualElement row, bool selected, Color idle)
         {
-            row.style.backgroundColor = selected ? UiTheme.Orange : Color.clear;
+            row.style.backgroundColor = selected ? UiTheme.Blood : Color.clear;
         }
 
         /// <summary><paramref name="c"/> with alpha <paramref name="a"/>.</summary>
@@ -199,8 +199,8 @@ namespace Redline.Game
         public static void StyleButton(Button b, string text, Color color, bool filled, bool selected)
         {
             if (b.text != text) b.text = text;
-            b.style.backgroundColor = selected ? UiTheme.Orange : Color.clear;
-            b.style.color = selected ? UiTheme.Ground : color;
+            b.style.backgroundColor = selected ? UiTheme.Blood : Color.clear;
+            b.style.color = selected ? UiTheme.Bone : color;
         }
 
         public static VisualElement Row(Justify justify)

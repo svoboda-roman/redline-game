@@ -180,15 +180,18 @@ namespace Redline.Game
             ApplySettings();
             ShowMainMenu(null);
             // First launch (or an older settings file): the training runs before anything else.
-            if (!GameSettings.Current.TrainingDone) StartTraining();
+            // The tutorial level is gone: the story teaches each mechanic as it first comes up (StoryTips).
             if (RedlineCapture.Requested) gameObject.AddComponent<RedlineCapture>().Init(this);
         }
 
         private void Update()
         {
             _input.Poll();
+            FrameProbe.Begin();   // REDLINE_TIMING=1: logs the sections of any long frame (diagnosis only)
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             SyncPresentation();
+            FrameProbe.Mark("present");
+            int probeSteps = 0;
 
             // Pause toggles (bound pause key or gamepad Start); the menus read their own input.
             bool canToggle = Time.frameCount != _flowFrame && !_settingsScreen.Visible && !PerkMenuOpen;
@@ -209,7 +212,8 @@ namespace Redline.Game
 #endif
 
             // The sim steps only in Playing; in menus the presses are dropped so they cannot reach the run.
-            bool stepping = _flow == Flow.Playing && !_screen.Visible;
+            bool stepping = _flow == Flow.Playing && !_screen.Visible && !(_tips != null && _tips.Visible)   // a story tip pop-up holds the game
+                            && !EpilogueActive;                                                          // so does the story's epilogue
             if (!stepping)
             {
                 _input.ClearLatched();
@@ -240,29 +244,40 @@ namespace Redline.Game
                 if (!wasGrounded && Sim.Player.Grounded && fallSpeed > 6f) OnLanded(fallSpeed);
                 HandleEvents();
                 // Per step: orb pickups are one-step events. The training teaches with its own cards.
-                if (_training == null && !_story) _tutorial.Step(Sim, GameSettings.HintsEnabled);
+                // (Endless hint toasts removed: the story mode teaches the mechanics, StoryTips.)
                 _audio.Process(Sim, Sim.Events);
                 _run.HighestTier = Math.Max(_run.HighestTier, Sim.PlayerTier);
+                probeSteps++;
                 _accumulator -= RedlineSim.FixedDt;
             }
             if (Sim != null) ExtrasUpdate(dt);
             _tutorial.Tick(Time.unscaledDeltaTime, paused: !stepping);
             _trainingOverlay.Tick(Time.unscaledDeltaTime, paused: !stepping);
             if (stepping && _training != null) TickTrainingEnd(dt);
+            FrameProbe.Mark("sim+extras");
             _audio.Tick(Sim, Time.unscaledDeltaTime);
-            if (_flow == Flow.Paused) return; // the whole view is frozen behind the pause menu
+            FrameProbe.Mark("audio");
+            if (_dialogue != null) _dialogue.Held = _flow != Flow.Playing;
+            if (_flow == Flow.Paused) { FrameProbe.End("paused"); return; } // the whole view is frozen behind the pause menu
             if (stepping && _story) StoryTick(dt);
+            else if (_story && EpilogueActive && _flow == Flow.Playing && !_screen.Visible) EpilogueTick(dt);
             else if (stepping) AdvanceLevelAfterVictory(dt);
+            FrameProbe.Mark("story");
 
             if (_render3D && MenuBackdropFlow) _pixelCam.SetTarget(MenuBackdrop.Drift(Time.time, Sim.Map, _camX, _camY)); // live menu backdrop
             else UpdateCamera(dt);
             var feet = InterpolatedFeet();
             _actors.Sync(Sim, feet, _drawEnemyFeet, dt);
+            FrameProbe.Mark("camera+actors");
             _orbs.Sync(Sim, _toDraw, Time.time);
             if (_render3D) _arena3D?.Update(dt, _pixelCam.CameraPosition);
             else _arena.Update(dt, _camera.transform.position);
+            FrameProbe.Mark("arena");
             SpawnSpeedTrail(dt);
             _effects.Update(dt);
+            FrameProbe.Mark("effects");
+            if (FrameProbe.On && Sim != null)
+                FrameProbe.End($"steps={probeSteps} state={Sim.State} player={Sim.Player.X:F1},{Sim.Player.Y:F1} v={Sim.Player.Vx:F1},{Sim.Player.Vy:F1} hp={Sim.Player.Hp} enemies={Sim.Enemies.Count} shots={Sim.Projectiles.Count} events={Sim.Events.Count}");
         }
 
         // ------------------------------------------------------------------ interpolation
@@ -513,9 +528,10 @@ namespace Redline.Game
             _mainMenu = gameObject.AddComponent<MenuScreen>();
             _mainMenu.Init("MainMenu", 90f, "REDLINE", true);
             // STORY MODE: its own map and rules (RedlineGame.Story.cs). ENDLESS MODE: character, then map, then the run.
-            _mainMenu.AddItem("STORY MODE", StartStory);
+            _mainMenu.AddItem("STORY MODE", OpenStoryMenu);
             _mainMenu.AddItem("ENDLESS MODE", OpenCharacterSelect);
             BuildCharacterMenu();
+            BuildStoryMenu();
 
             _levelMenu = gameObject.AddComponent<MenuScreen>();
             _levelMenu.Init("LevelMenu", 90f, "LEVEL SELECT", true);
@@ -529,7 +545,7 @@ namespace Redline.Game
             _levelMenu.Cancelled = CloseLevelSelect;
             BuildLevelPreview();
             BuildExtraMenus();
-            _mainMenu.AddItem("TUTORIAL", StartTraining);
+            // (TUTORIAL removed: the story mode teaches the mechanics in pop-ups, RedlineGame.Story.cs / StoryTips.)
             _mainMenu.AddItem("UPGRADES", OpenUpgradesFromMenu);
             _mainMenu.AddItem("COSMETICS", OpenCosmetics);
             _mainMenu.AddItem("SETTINGS", () => OpenSettings(_mainMenu));

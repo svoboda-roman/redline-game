@@ -19,7 +19,13 @@
     "blur":     {"albedo": "#454950"},
     "feather":  {"albedo": "#17171d"},
     "plume":    {"albedo": "#2e2e3a"},
-    "beak":     {"albedo": "#34312e"}
+    "beak":     {"albedo": "#34312e"},
+    "bone":     {"albedo": "#c9c2b0"},
+    "ash":      {"albedo": "#4c4c57"},
+    "ember":    {"albedo": "#c8641e", "emissive": "r"},
+    "pinion":   {"albedo": "#5e4630"},
+    "shroud":   {"albedo": "#47423c"},
+    "pale":     {"albedo": "#b9b3a7"}
   },
   "fold": {
     "grunt": ["strip"],

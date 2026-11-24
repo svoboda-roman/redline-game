@@ -48,6 +48,20 @@ namespace Redline.Core
 
         /// <summary>1 once Big Tentacle Bill is beaten: the story can then be played as the Reaper too. Optional: absent reads as 0.</summary>
         public int StoryReaper;
+
+        /// <summary>Story progress: the last checkpoint reached (-1: none, a new story) and the levers pulled (bit i = lever i).
+        /// Saved as the player reaches them; cleared when the story is completed. Optional: absent reads as -1 / 0.</summary>
+        public int StoryCheckpoint = -1;
+        public int StoryLevers;
+
+        /// <summary>Story tips already shown (bit i = StoryTips tip i): each pop-up comes up once. Optional: absent reads as 0.</summary>
+        public int StoryTips;
+
+        /// <summary>Deaths in the saved story run (shown on the story HUD). Optional: absent reads as 0.</summary>
+        public int StoryDeaths;
+
+        /// <summary>Story hero once the Reaper has joined (0 Ronin, 1 Reaper); swapped at checkpoints.</summary>
+        public int StoryHero;
         /// <summary>Keyboard bindings.</summary>
         public readonly ControlBindings Bindings = ControlBindings.CreateDefaults();
 
@@ -67,6 +81,11 @@ namespace Redline.Core
             HudTextScale = other.HudTextScale;
             Character = other.Character;
             StoryReaper = other.StoryReaper;
+            StoryCheckpoint = other.StoryCheckpoint;
+            StoryLevers = other.StoryLevers;
+            StoryTips = other.StoryTips;
+            StoryDeaths = other.StoryDeaths;
+            StoryHero = other.StoryHero;
             Bindings.CopyFrom(other.Bindings);
         }
     }
@@ -109,6 +128,11 @@ namespace Redline.Core
             sb.Append(",\"hudTextScale\":").Append(s.HudTextScale.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"character\":").Append(s.Character.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"storyReaper\":").Append(s.StoryReaper.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"storyCheckpoint\":").Append(s.StoryCheckpoint.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"storyLevers\":").Append(s.StoryLevers.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"storyTips\":").Append(s.StoryTips.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"storyDeaths\":").Append(s.StoryDeaths.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"storyHero\":").Append(s.StoryHero.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"bindings\":{");
             var actions = ControlBindings.Actions;
             for (int i = 0; i < actions.Length; i++)
@@ -205,6 +229,11 @@ namespace Redline.Core
                 else repaired = true;
             }
             if (root.TryGetValue("storyReaper", out var sr) && sr is double srd && (srd == 0d || srd == 1d)) s.StoryReaper = (int)srd;
+            if (root.TryGetValue("storyCheckpoint", out var sc) && sc is double scd && scd >= -1d && scd < 64d && scd == System.Math.Floor(scd)) s.StoryCheckpoint = (int)scd;
+            if (root.TryGetValue("storyLevers", out var sl) && sl is double sld && sld >= 0d && sld < 65536d && sld == System.Math.Floor(sld)) s.StoryLevers = (int)sld;
+            if (root.TryGetValue("storyTips", out var st) && st is double std && std >= 0d && std < 1073741824d && std == System.Math.Floor(std)) s.StoryTips = (int)std;
+            if (root.TryGetValue("storyDeaths", out var sd) && sd is double sdd && sdd >= 0d && sdd < 1000000000d && sdd == System.Math.Floor(sdd)) s.StoryDeaths = (int)sdd;
+            if (root.TryGetValue("storyHero", out var sh) && sh is double shd && (shd == 0d || shd == 1d)) s.StoryHero = (int)shd;
             if (!ReadBindings(root, s.Bindings, isKnownKey))
             {
                 s.Bindings.ResetToDefaults();
@@ -219,8 +248,15 @@ namespace Redline.Core
             if (!root.TryGetValue("bindings", out var b)) return false;
             if (!(b is Dictionary<string, object> map)) return false;
             var actions = ControlBindings.Actions;
+            bool swapMissing = false;
             for (int i = 0; i < actions.Length; i++)
             {
+                if (actions[i] == GameAction.Swap && !map.ContainsKey(actions[i].ToString()))
+                {
+                    // SWAP HERO came after the first settings files: those keep their keys and Swap gets a free one.
+                    swapMissing = true;
+                    continue;
+                }
                 if (!map.TryGetValue(actions[i].ToString(), out var raw) || !(raw is List<object> list)) return false;
                 if (list.Count == 0 || list.Count > ControlBindings.SlotsPerAction) return false;
                 var keys = new string[list.Count];
@@ -231,6 +267,16 @@ namespace Redline.Core
                     keys[k] = key;
                 }
                 target.SetRaw(actions[i], keys);
+            }
+            if (swapMissing)
+            {
+                target.SetRaw(GameAction.Swap, new string[0]);
+                foreach (var key in ControlBindings.SpareKeys)
+                {
+                    if (target.ActionOf(key).HasValue || (isKnownKey != null && !isKnownKey(key))) continue;
+                    target.SetRaw(GameAction.Swap, new[] { key });
+                    break;
+                }
             }
             return target.IsValid();
         }

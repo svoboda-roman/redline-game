@@ -5,18 +5,24 @@ namespace Redline.Game
 {
     /// <summary>
     /// The Replaced-style terminal palette and font of the HUD and menus (art bible sections 4 and 7):
-    /// monochrome orange, bone for the active value, crimson only for low HP, tier colours on the
-    /// speed meter. Departure Mono (SIL OFL 1.1, Resources/Fonts) with Source Code Pro as fallback.
+    /// cream text, blood-red selection, bone for the active value, crimson only for low HP, tier colours on the
+    /// speed meter. Pixelify Sans (SIL OFL 1.1, Resources/Fonts) with Departure Mono and Source Code Pro as fallbacks.
     /// </summary>
     /// <remarks>Main-thread only.</remarks>
     public static class UiTheme
     {
-        /// <summary>Default UI colour #F08A3C (7.9:1 on the ground black).</summary>
-        public static readonly Color Orange = new Color32(0xF0, 0x8A, 0x3C, 255);
-        /// <summary>Dim orange for secondary text, 5:1 or better on the ground black.</summary>
-        public static readonly Color Dim = new Color32(0xC3, 0x72, 0x30, 255);
-        /// <summary>Disabled / lost: 40 % orange (exempt from contrast, always paired with text or shape).</summary>
-        public static readonly Color Faint = new Color(0.941f, 0.541f, 0.235f, 0.4f);
+        /// <summary>
+        /// Default UI colour: rice-paper cream #EDE4D0 (the old orange's name is kept so every screen picks it up).
+        /// </summary>
+        public static readonly Color Orange = new Color32(0xED, 0xE4, 0xD0, 255);
+        /// <summary>Muted cream for secondary text, 6:1 or better on the ground black.</summary>
+        public static readonly Color Dim = new Color32(0xA8, 0x9C, 0x88, 255);
+        /// <summary>Disabled / lost: 40 % cream (exempt from contrast, always paired with text or shape).</summary>
+        public static readonly Color Faint = new Color(0.929f, 0.894f, 0.816f, 0.4f);
+        /// <summary>Blood red #9E1018: the selection bar and accents.</summary>
+        public static readonly Color Blood = new Color32(0x9E, 0x10, 0x18, 255);
+        /// <summary>Brighter blood red #D2343A for thin accents on dark ground.</summary>
+        public static readonly Color BloodBright = new Color32(0xD2, 0x34, 0x3A, 255);
         /// <summary>Active value #E8E2D4.</summary>
         public static readonly Color Bone = new Color32(0xE8, 0xE2, 0xD4, 255);
         /// <summary>Ground black #0B0A0C.</summary>
@@ -40,13 +46,14 @@ namespace Redline.Game
         /// <summary>The HUD text scale in percent (100, 125 or 150).</summary>
         public static int HudTextScale => GameSettings.Current.HudTextScale;
 
-        /// <summary>The terminal font: Departure Mono, else Source Code Pro Bold, else the built-in font.</summary>
+        /// <summary>The UI font: Pixelify Sans (SIL OFL), else Departure Mono, else Source Code Pro Bold, else the built-in font.</summary>
         public static Font Font
         {
             get
             {
                 if (_font != null) return _font;
-                _font = Resources.Load<Font>("Fonts/DepartureMono-Regular");
+                _font = Resources.Load<Font>("Fonts/PixelifySans");
+                if (_font == null) _font = Resources.Load<Font>("Fonts/DepartureMono-Regular");
                 if (_font == null) _font = Resources.Load<Font>("Fonts/SourceCodePro-Bold");
                 if (_font == null)
                 {

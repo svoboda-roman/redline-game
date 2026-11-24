@@ -347,14 +347,14 @@ namespace Redline.Game
             {
                 var v = _views[i];
                 bool sel = _selected == i;
-                v.Root.style.backgroundColor = sel ? UiTheme.Orange : Color.clear;
-                var nameColor = sel ? UiTheme.Ground : UiTheme.Orange;
-                var valColor = sel ? UiTheme.Ground : UiTheme.Bone;
+                v.Root.style.backgroundColor = sel ? UiTheme.Blood : Color.clear;
+                var nameColor = sel ? UiTheme.Bone : UiTheme.Orange;
+                var valColor = UiTheme.Bone;
                 v.Name.style.color = (i == ResetIndex || i == BackIndex) ? nameColor : nameColor;
                 if (v.Value != null) v.Value.style.color = valColor;
                 if (v.Value2 != null) v.Value2.style.color = valColor;
                 if (v.Slots != null) foreach (var sl in v.Slots) sl.style.color = valColor;
-                if (v.Extra != null) v.Extra.style.color = sel ? UiTheme.Ground : UiTheme.Dim;
+                if (v.Extra != null) v.Extra.style.color = sel ? UiTheme.Bone : UiTheme.Dim;
             }
             if (_scrolledTo != _selected)
             {

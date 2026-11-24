@@ -27,6 +27,8 @@ namespace Redline.Game.Render3D.Integration
         void SpeedLine(Vector2 around, float travelDirX, Color color);
         /// <summary>A short expanding glow.</summary>
         void Pop(Vector2 at, Color color, float size, float life);
+        /// <summary>Glowing embers and small flame licks drifting up from a fire (no gravity pull: they rise and fade).</summary>
+        void Embers(Vector2 at, Color color, int count, float rise);
         /// <summary>A fading sprite copy (2D only; the 3D view ignores it).</summary>
         void Afterimage(Sprite sprite, Vector3 position, Vector3 scale, bool flipX, Color color);
         /// <summary>Flashes the whole view.</summary>
@@ -73,6 +75,8 @@ namespace Redline.Game.Render3D.Integration
         public void SpeedLine(Vector2 around, float travelDirX, Color color) => Renderer.SpeedLine(around, travelDirX, color);
         /// <inheritdoc/>
         public void Pop(Vector2 at, Color color, float size, float life) => Renderer.Pop(at, color, size, life);
+        /// <summary>2D view: a small glow (the classic renderer has no rising embers).</summary>
+        public void Embers(Vector2 at, Color color, int count, float rise) => Renderer.Pop(at, color, 0.4f, 0.25f);
         /// <inheritdoc/>
         public void Afterimage(Sprite sprite, Vector3 position, Vector3 scale, bool flipX, Color color) => Renderer.Afterimage(sprite, position, scale, flipX, color);
         /// <inheritdoc/>
@@ -101,6 +105,8 @@ namespace Redline.Game.Render3D.Integration
         public void SpeedLine(Vector2 around, float travelDirX, Color color) => Renderer.SpeedLine(around, travelDirX, color);
         /// <inheritdoc/>
         public void Pop(Vector2 at, Color color, float size, float life) => Renderer.Pop(at, color, size, life);
+        /// <inheritdoc/>
+        public void Embers(Vector2 at, Color color, int count, float rise) => Renderer.Embers(at, color, count, rise);
         /// <summary>No-op: the 3D ronin has no sprite pose to copy.</summary>
         public void Afterimage(Sprite sprite, Vector3 position, Vector3 scale, bool flipX, Color color) { }
         /// <inheritdoc/>

@@ -61,6 +61,11 @@ namespace Redline.Game
         // right column
         private Label _levelTag, _waveValue, _foesValue, _waveCaption, _foesCaption;
         private VisualElement _waveRow, _foesRow;
+        // Endless: the run time under FOES. Story: the death counter (the only thing in the top-right column).
+        private VisualElement _timeRow, _deathRow;
+        private Label _timeCaption, _timeValue, _deathCaption, _deathValue;
+        private int _shownSeconds = -1, _shownDeaths = -1;
+        private bool? _shownStoryColumn;
         private float _levelAge = 99f;
         private int _shownLevelStep = -1;
         private int _shownWave = -1, _shownEnemies = -1;
@@ -289,13 +294,29 @@ namespace Redline.Game
             });
             _foesValue = Lbl("0", 12, UiTheme.Bone);
             _foesRow.Add(_foesValue);
+            _timeRow = RowOf(_tr, Justify.FlexEnd);
+            _timeCaption = Lbl("TIME", 8, UiTheme.Orange);
+            _timeRow.Add(_timeCaption);
+            _timeValue = Lbl("0:00", 12, UiTheme.Bone);
+            _timeRow.Add(_timeValue);
+            _deathRow = RowOf(_tr, Justify.FlexEnd);
+            _deathCaption = Lbl("DEATHS", 8, UiTheme.Orange);
+            _deathRow.Add(_deathCaption);
+            _deathValue = Lbl("0", 12, UiTheme.Bone);
+            _deathRow.Add(_deathValue);
+            _relayout.Add(() =>
+            {
+                _timeCaption.style.marginRight = 3f * _texel;
+                _deathCaption.style.marginRight = 3f * _texel;
+                _timeRow.style.marginTop = _texel;
+            });
         }
 
         private void BindLevel(RedlineSim sim)
         {
             _shownSim = sim;
             if (_hpMax != sim.Config.playerMaxHp) FillHp(sim.Config.playerMaxHp);
-            _shownWave = -1; _shownEnemies = -1; _shownBannerWave = -1;
+            _shownWave = -1; _shownEnemies = -1; _shownBannerWave = -1; _shownSeconds = -1; _shownDeaths = -1;
             _shownState = (SimState)(-1);
             _shownHp = -1;
             _levelAge = 0f; _shownLevelStep = -1;
@@ -549,6 +570,14 @@ namespace Redline.Game
             bool ended = state == SimState.GameOver || state == SimState.Victory;
             bool breakState = state == SimState.WaveBreak;
             ShowZones(training, ended, breakState);
+            bool story = state == SimState.Story;
+            if (!ended && story)
+            {
+                ShowStoryColumn(true);
+                if (_tr.resolvedStyle.display == DisplayStyle.None) _tr.style.display = DisplayStyle.Flex;   // ShowZones hides it for "training"
+                UpdateDeaths();
+            }
+            else if (!training) ShowStoryColumn(false);
 
             if (!ended)
             {
@@ -729,6 +758,35 @@ namespace Redline.Game
             }
             var c = Time.frameCount < _foesFlashUntilFrame ? Color.white : UiTheme.Bone;
             if (_foesValue.resolvedStyle.color != c) _foesValue.style.color = c;
+            int secs = Mathf.FloorToInt(sim.Elapsed);
+            if (secs != _shownSeconds)
+            {
+                _shownSeconds = secs;
+                _timeValue.text = RunClock.Format(secs);
+            }
+        }
+
+        /// <summary>Story: the top-right column shows only DEATHS; otherwise wave, foes and time.</summary>
+        private void ShowStoryColumn(bool story)
+        {
+            if (_shownStoryColumn == story) return;
+            _shownStoryColumn = story;
+            var on = story ? DisplayStyle.None : DisplayStyle.Flex;
+            if (story) _levelTag.style.display = DisplayStyle.None;
+            _waveRow.style.display = on;
+            _foesRow.style.display = on;
+            _timeRow.style.display = on;
+            _deathRow.style.display = story ? DisplayStyle.Flex : DisplayStyle.None;
+            // the endless challenges are not part of the story
+            if (_objectives != null) _objectives.style.display = story || string.IsNullOrEmpty(_objectives.text) ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        private void UpdateDeaths()
+        {
+            int d = _game.StoryDeaths;
+            if (d == _shownDeaths) return;
+            _shownDeaths = d;
+            _deathValue.text = d.ToString();
         }
 
         private static readonly string[] EnemyTexts = BuildNumbers("", "", 100);
@@ -1011,6 +1069,13 @@ namespace Redline.Game
             _callout.style.unityTextAlign = TextAnchor.MiddleCenter;
             _callout.style.display = DisplayStyle.None;
             _pic.Add(_callout);
+            _hint = Lbl("", 7, UiTheme.Bone);
+            _hint.style.position = Position.Absolute;
+            _hint.style.left = 0; _hint.style.right = 0;
+            _hint.style.bottom = new Length(20f, LengthUnit.Percent);
+            _hint.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _hint.style.display = DisplayStyle.None;
+            _pic.Add(_hint);
             _objectives = Lbl("", 6, UiTheme.Bone);
             _objectives.style.whiteSpace = WhiteSpace.Normal;
             _objectives.style.unityTextAlign = TextAnchor.UpperRight;
@@ -1029,12 +1094,25 @@ namespace Redline.Game
             _calloutAge = 0f;
         }
 
+        private Label _hint;
+
+        /// <summary>A small steady prompt low in the picture (story: "Q  SWAP TO REAPER" at a checkpoint); empty hides it.</summary>
+        public void SetHint(string text)
+        {
+            if (_hint == null) return;
+            bool on = !string.IsNullOrEmpty(text);
+            if (on && _hint.text != text) _hint.text = text;
+            var d = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_hint.resolvedStyle.display != d) _hint.style.display = d;
+            if (on) _hint.style.opacity = 0.7f + 0.3f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3f));
+        }
+
         /// <summary>The run's challenges and perks under the wave counter (empty hides it).</summary>
         public void SetObjectives(string text)
         {
             if (_objectives == null) return;
             _objectives.text = text ?? "";
-            _objectives.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex;
+            _objectives.style.display = string.IsNullOrEmpty(text) || _shownStoryColumn == true ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         private void UpdateCallout(float dt)

@@ -64,6 +64,9 @@ namespace Redline.Game
         /// <summary>The pause key or Start was pressed this frame (not latched).</summary>
         public bool PausePressed { get; private set; }
 
+        /// <summary>SWAP HERO (bound keys or gamepad Y / Triangle) pressed this frame (story checkpoints).</summary>
+        public bool SwapPressed { get; private set; }
+
         /// <summary>Samples devices. Call once per rendered frame.</summary>
         public void Poll()
         {
@@ -116,6 +119,7 @@ namespace Redline.Game
             _restartPressed |= Down(kb, GameAction.Restart) || Down(pad?.selectButton);
             _restartHeld = Held(kb, GameAction.Restart) || Held(pad?.selectButton);
             PausePressed = Down(kb, GameAction.Pause) || Down(pad?.startButton);
+            SwapPressed = Down(kb, GameAction.Swap) || Down(pad?.buttonNorth);
 #else
             // Legacy Input Manager fallback (unused: the project runs the Input System): default keys only.
             float move = 0f;
@@ -133,6 +137,7 @@ namespace Redline.Game
             _restartPressed |= Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Return);
             _restartHeld = Input.GetKey(KeyCode.R) || Input.GetKey(KeyCode.Return);
             PausePressed = Input.GetKeyDown(KeyCode.Escape);
+            SwapPressed = Input.GetKeyDown(KeyCode.Q);
 #endif
         }
 
@@ -173,6 +178,7 @@ namespace Redline.Game
             _hookPressed = false;
             _restartPressed = false;
             PausePressed = false;
+            SwapPressed = false;
         }
 
 #if ENABLE_INPUT_SYSTEM

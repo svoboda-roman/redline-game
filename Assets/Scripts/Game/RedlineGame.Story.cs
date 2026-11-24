@@ -25,9 +25,29 @@ namespace Redline.Game
         private BossView3D _bossView;
         private float _storyEndTimer;
 
-        /// <summary>STORY MODE from the title menu: a fresh story run from the start of the map.</summary>
-        private void StartStory()
+        /// <summary>Deaths in this story run (saved with the progress; the story HUD shows it).</summary>
+        public int StoryDeaths { get; private set; }
+
+        /// <summary>A story run from the start of the map (the saved progress is left alone; see NewStory).</summary>
+        private void StartStory() => StartStoryRun(false);
+
+        /// <summary>CONTINUE: a story run from the saved checkpoint, with the saved levers pulled.</summary>
+        private void ContinueStory() => StartStoryRun(true);
+
+        /// <summary>NEW STORY: forgets the saved progress and starts from the beginning.</summary>
+        private void NewStory()
         {
+            ClearStoryProgress();
+            StartStoryRun(false);
+        }
+
+        private void StartStoryRun(bool resume)
+        {
+            _storyMenu?.Hide();
+            _tips?.Hide();
+            _storyTime = 0f;
+            StoryDeaths = resume ? GameSettings.Current.StoryDeaths : 0;
+            _tipCooldown = 0f;
             var asset = Resources.Load<TextAsset>(StoryLevel);
             if (asset == null)
             {
@@ -39,14 +59,12 @@ namespace Redline.Game
             _audio.SetPaused(false);
             _story = true;
             _storyEndTimer = 0f;
-            // The story's hero is the Ronin until Big Tentacle Bill is beaten; then the picked character (the Reaper too).
-            var hero = GameSettings.Current.StoryReaper == 1 ? SelectedCharacter : PlayerCharacter.Ronin;
+            // The story's hero is the Ronin until Big Tentacle Bill is beaten; then the Reaper joins and the hero is the one
+            // last picked at a checkpoint (StoryHero). The ENDLESS character is put back when the story ends.
+            var hero = StoryHeroCharacter;
+            if (_storySavedCharacter < 0) _storySavedCharacter = GameSettings.Current.Character;
             bool swap = GameSettings.Current.Character != (int)hero;
-            if (swap)
-            {
-                _storySavedCharacter = GameSettings.Current.Character;
-                GameSettings.Current.Character = (int)hero;
-            }
+            GameSettings.Current.Character = (int)hero;
             // Story rules: the base tuning with the hero's weapon - no upgrades, no random waves.
             _runConfig = Upgrades.Apply(_config, _upgradeCfg, null);
             Characters.Apply(_runConfig, hero);
@@ -55,28 +73,116 @@ namespace Redline.Game
             _runEnded = true;   // nothing to award: story runs never reach the points / upgrade screen
             ExtrasNewRun();
             Sim = new RedlineSim(_runConfig, TileMap.Parse(asset.text));
+            if (resume) Sim.RestoreStoryProgress(GameSettings.Current.StoryCheckpoint, GameSettings.Current.StoryLevers);
             if (swap) BuildViews();   // also builds the arena
             OnLevelChanged();
             _tutorial.Hide();
             SetFlow(Flow.Playing);
-            _hud.ShowCallout("STORY", new Color(0.95f, 0.9f, 0.8f));
+            _hud.ShowCallout(resume && Sim.StoryCheckpoint >= 0 ? "CHECKPOINT " + (Sim.StoryCheckpoint + 1) : "STORY", new Color(0.95f, 0.9f, 0.8f));
+        }
+
+        private MenuScreen _storyMenu;
+        private StoryTips _tips;
+        private float _storyTime, _tipCooldown;
+
+        /// <summary>True when a story is saved part-way (a checkpoint reached or a lever pulled).</summary>
+        private static bool HasStorySave => GameSettings.Current.StoryCheckpoint >= 0 || GameSettings.Current.StoryLevers != 0 || GameSettings.Current.StoryDeaths > 0;
+
+        /// <summary>Evidence captures drive the story around the map: they must never touch the player's saved progress.</summary>
+        private static bool CaptureRun =>
+            !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("REDLINE_GAME3D_CAPTURE")) || RedlineCapture.Requested;
+
+        /// <summary>The STORY MODE sub-menu: CONTINUE (from the saved checkpoint), NEW STORY, BACK.</summary>
+        private void BuildStoryMenu()
+        {
+            _storyMenu = gameObject.AddComponent<MenuScreen>();
+            _storyMenu.Init("StoryMenu", 90f, "STORY MODE", true);
+            _storyMenu.AddItem("CONTINUE", ContinueStory);
+            _storyMenu.AddItem("NEW STORY", NewStory);
+            _storyMenu.AddItem("BACK", CloseStoryMenu);
+            _storyMenu.Cancelled = CloseStoryMenu;
+            _tips = gameObject.AddComponent<StoryTips>();
+            _tips.Init();
+            BuildDialogue();
+        }
+
+        /// <summary>STORY MODE from the title menu: straight into a new story when nothing is saved, else the sub-menu.</summary>
+        private void OpenStoryMenu()
+        {
+            if (!HasStorySave)
+            {
+                StartStoryRun(false);
+                return;
+            }
+            _mainMenu.Hide();
+            int cp = GameSettings.Current.StoryCheckpoint;
+            _storyMenu.SetNotice(cp >= 0 ? "SAVED AT CHECKPOINT " + (cp + 1) + "  -  NEW STORY STARTS OVER" : "NEW STORY STARTS OVER");
+            _storyMenu.Show();
+            SetFlow(_flow);   // the Enter that opened it must not also pick CONTINUE
+        }
+
+        private void CloseStoryMenu()
+        {
+            _storyMenu.Hide();
+            _mainMenu.Show();
+            SetFlow(_flow);
+        }
+
+        /// <summary>
+        /// Teaching pop-ups: the first time a mechanic comes up near the player (StoryTipRules), its tip shows and the game
+        /// waits; each tip is shown once ever (saved). Off with TUTORIAL HINTS in the settings, and during evidence captures.
+        /// </summary>
+        private void CheckStoryTips(float dt)
+        {
+            if (_tips == null || _tips.Visible || CaptureRun || !GameSettings.HintsEnabled) return;
+            _tipCooldown -= dt;
+            if (_tipCooldown > 0f) return;
+            var s = GameSettings.Current;
+            var tip = StoryTipRules.Due(Sim, s.StoryTips, _storyTime);
+            if (!tip.HasValue) return;
+            _tips.Show(tip.Value);
+            s.StoryTips |= StoryTipRules.Bit(tip.Value);
+            GameSettings.Save();
+            _tipCooldown = 2.5f;   // never two pop-ups back to back
+        }
+
+        /// <summary>Saves the checkpoint reached and the levers pulled (not during evidence captures).</summary>
+        private void SaveStoryProgress()
+        {
+            if (CaptureRun || Sim == null) return;
+            var s = GameSettings.Current;
+            s.StoryCheckpoint = Sim.StoryCheckpoint;
+            s.StoryLevers = Sim.LeverMask;
+            s.StoryDeaths = StoryDeaths;
+            GameSettings.Save();
+        }
+
+        private void ClearStoryProgress()
+        {
+            if (CaptureRun) return;
+            var s = GameSettings.Current;
+            if (s.StoryCheckpoint < 0 && s.StoryLevers == 0 && s.StoryDeaths == 0) return;
+            s.StoryCheckpoint = -1;
+            s.StoryLevers = 0;
+            s.StoryDeaths = 0;
+            GameSettings.Save();
         }
 
         /// <summary>Leaves the story (pause menu, or the end of the story so far) for the title menu.</summary>
         private void ExitStory(string notice)
         {
+            _tips?.Hide();
+            StopEpilogue();
+            _hud.SetHint(null);
             _story = false;
             _storyProps?.Dispose();
             _storyProps = null;
             _bossView?.Dispose();
             _bossView = null;
             _hud.SetBossBar(null, 0f, 0, 0);
-            bool restore = _storySavedCharacter >= 0;
-            if (restore)
-            {
-                GameSettings.Current.Character = _storySavedCharacter;
-                _storySavedCharacter = -1;
-            }
+            bool restore = _storySavedCharacter >= 0 && _storySavedCharacter != GameSettings.Current.Character;
+            if (_storySavedCharacter >= 0) GameSettings.Current.Character = _storySavedCharacter;
+            _storySavedCharacter = -1;
             ShowMainMenu(notice);
             if (restore) BuildViews();
         }
@@ -89,12 +195,14 @@ namespace Redline.Game
             {
                 case SimEventType.StoryCheckpoint:
                     _hud.ShowCallout("CHECKPOINT", warm);
+                    SaveStoryProgress();
                     _effects.Sparks(at + new Vector2(0f, 1f), warm, 18, 5f);
                     break;
                 case SimEventType.HookUnlocked:
                     _hud.ShowCallout("HOOK UNLOCKED  -  HOLD K / X", warm);
                     break;
                 case SimEventType.LeverPulled:
+                    SaveStoryProgress();
                     _hud.ShowCallout(ev.Detail > 0 ? "THE WAY UP IS OPEN" : "THE GATE IS OPEN", warm);
                     _shake = Mathf.Max(_shake, 0.25f);
                     break;
@@ -105,6 +213,8 @@ namespace Redline.Game
                     _effects.Debris(at, new Color(0.35f, 0.25f, 0.15f), 5, 4f);
                     break;
                 case SimEventType.StoryRespawn:
+                    StoryDeaths++;
+                    SaveStoryProgress();
                     _hud.ShowCallout("BACK TO THE CHECKPOINT", new Color(0.9f, 0.3f, 0.3f));
                     _camX = Sim.Player.X;
                     _camY = Sim.Player.Y + 2.5f;
@@ -143,20 +253,29 @@ namespace Redline.Game
                     BossIchor(at, 3f);
                     break;
                 case SimEventType.StoryComplete:
+                    string deaths = StoryDeaths == 0 ? "NO DEATHS!" : StoryDeaths == 1 ? "1 DEATH" : StoryDeaths + " DEATHS";
+                    _hud.ShowCallout(deaths, warm);
+                    ClearStoryProgress();   // the story so far is done: the next one starts from the beginning
+                    // The Reaper rises from Bill's ashes in the epilogue (unlocked now, so quitting the cutscene keeps it).
+                    // The Reaper rises from Bill's ashes in the epilogue whenever the Ronin beat him (unlocked now, so quitting
+                    // the cutscene keeps her); a Reaper run gets the angel's part only.
+                    _epiReaperJoins = SelectedCharacter != PlayerCharacter.Reaper;
                     if (GameSettings.Current.StoryReaper != 1)
                     {
                         GameSettings.Current.StoryReaper = 1;
-                        GameSettings.Save();
-                        _hud.ShowCallout("REAPER UNLOCKED", new Color(0.85f, 0.75f, 1f));
+                        if (!CaptureRun) GameSettings.Save();
                     }
                     break;
             }
         }
 
         /// <summary>Per frame while a story run plays: props and boss follow the sim, the boss bar shows during the fight,
-        /// and beating the boss returns to the menu.</summary>
+        /// and beating the boss starts the epilogue.</summary>
         private void StoryTick(float dt)
         {
+            _storyTime += dt;
+            CheckStoryTips(dt);
+            CheckHeroSwap();
             _storyProps?.Sync(Sim, Time.time);
             _bossView?.Sync(Sim, Time.time);
             var b = Sim.Boss;
@@ -164,8 +283,47 @@ namespace Redline.Game
                 _hud.SetBossBar(StoryBoss.Name, b.Hp / Mathf.Max(1f, b.MaxHp), b.TentaclesLeft, StoryBoss.TentacleCount);
             else _hud.SetBossBar(null, 0f, 0, 0);
             if (Sim.State != SimState.Victory) return;
+            // Bill is dead: the Angel of Death comes for his body (RedlineGame.Epilogue.cs), then back to the title.
             _storyEndTimer += dt;
-            if (_storyEndTimer >= 3.5f) ExitStory("BIG TENTACLE BILL IS DEAD  -  THE REAPER CAN NOW PLAY THE STORY");
+            if (_storyEndTimer >= 0.5f) StartEpilogue();
+        }
+
+        private string _swapHint, _swapHintKey;
+        private PlayerCharacter _swapHintFor;
+
+        /// <summary>The story hero: the Ronin until the Reaper has joined, then the one picked at a checkpoint.</summary>
+        private static PlayerCharacter StoryHeroCharacter =>
+            GameSettings.Current.StoryReaper == 1 && GameSettings.Current.StoryHero == 1 ? PlayerCharacter.Reaper : PlayerCharacter.Ronin;
+
+        /// <summary>
+        /// Once the Reaper has joined: standing at a reached checkpoint shows "Q  SWAP TO REAPER" (the player's key), and
+        /// the press swaps the hero - the story restarts at that checkpoint with the other one (progress and deaths kept).
+        /// </summary>
+        private void CheckHeroSwap()
+        {
+            bool can = GameSettings.Current.StoryReaper == 1 && Sim.CheckpointAtPlayer() >= 0 && !(_tips != null && _tips.Visible);
+            var other = StoryHeroCharacter == PlayerCharacter.Reaper ? PlayerCharacter.Ronin : PlayerCharacter.Reaper;
+            if (can)
+            {
+                string key = ControlLabels.Get(GameAction.Swap);
+                if (!ReferenceEquals(key, _swapHintKey) || other != _swapHintFor || _swapHint == null)
+                {
+                    _swapHintKey = key;
+                    _swapHintFor = other;
+                    _swapHint = key + "  SWAP TO " + CharacterNames[(int)other];
+                }
+            }
+            _hud.SetHint(can ? _swapHint : null);
+            if (!can || !_input.SwapPressed) return;
+            GameSettings.Current.StoryHero = other == PlayerCharacter.Reaper ? 1 : 0;
+            if (CaptureRun) GameSettings.Current.StoryCheckpoint = Sim.StoryCheckpoint;   // captures never save, but resume reads it
+            SaveStoryProgress();
+            _hud.SetHint(null);
+            StartStoryRun(true);
+            _hud.ShowCallout(CharacterNames[(int)other], other == PlayerCharacter.Reaper ? new Color(0.85f, 0.75f, 1f) : new Color(0.95f, 0.9f, 0.8f));
+            var p = Sim.Player;
+            _effects.Pop(new Vector2(p.X, p.Y + 1f), new Color(1f, 0.6f, 0.3f), 2.5f, 0.4f);
+            _effects.Sparks(new Vector2(p.X, p.Y + 1f), new Color(1f, 0.6f, 0.3f), 24, 5f);
         }
 
         /// <summary>Builds the story props and the boss for a story map's arena.</summary>

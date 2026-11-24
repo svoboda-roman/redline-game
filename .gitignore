@@ -215,3 +215,6 @@ mono_crash.*
 # batch-mode test results and logs at the project root
 /tests*.xml
 /*.log
+
+# Brush font used only to render the menu title (8 MB, kept local)
+/tools/fonts/yujisyuku/*.ttf

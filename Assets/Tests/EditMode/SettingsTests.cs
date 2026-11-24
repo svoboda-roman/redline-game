@@ -21,6 +21,86 @@ namespace Redline.Tests
         }
 
         [Test]
+        public void StoryProgress_RoundTrips_AndIsANewStoryInOlderFiles()
+        {
+            var s = new SettingsData { StoryCheckpoint = 2, StoryLevers = 3, StoryReaper = 1 };
+            var loaded = SettingsSave.Deserialize(SettingsSave.Serialize(s), null, out _);
+            Assert.AreEqual(2, loaded.StoryCheckpoint);
+            Assert.AreEqual(3, loaded.StoryLevers);
+            Assert.AreEqual(1, loaded.StoryReaper);
+            var json = SettingsSave.Serialize(new SettingsData()).Replace(",\"storyCheckpoint\":-1", "").Replace(",\"storyLevers\":0", "");
+            var old = SettingsSave.Deserialize(json, null, out _);
+            Assert.AreEqual(-1, old.StoryCheckpoint, "no saved story");
+            Assert.AreEqual(0, old.StoryLevers);
+        }
+
+        [Test]
+        public void StoryDeaths_RoundTrips_AndIsZeroInOlderFiles()
+        {
+            // Arrange
+            var s = new SettingsData { StoryDeaths = 37 };
+
+            // Act
+            var loaded = SettingsSave.Deserialize(SettingsSave.Serialize(s), null, out _);
+            var old = SettingsSave.Deserialize(SettingsSave.Serialize(new SettingsData { StoryDeaths = 5 }).Replace(",\"storyDeaths\":5", ""), null, out _);
+
+            // Assert
+            Assert.AreEqual(37, loaded.StoryDeaths);
+            Assert.AreEqual(0, old.StoryDeaths);
+        }
+
+        [Test]
+        public void StoryHero_RoundTrips_AndIsRoninInOlderFiles()
+        {
+            var loaded = SettingsSave.Deserialize(SettingsSave.Serialize(new SettingsData { StoryHero = 1 }), null, out _);
+            var old = SettingsSave.Deserialize(SettingsSave.Serialize(new SettingsData { StoryHero = 1 }).Replace(",\"storyHero\":1", ""), null, out _);
+            Assert.AreEqual(1, loaded.StoryHero);
+            Assert.AreEqual(0, old.StoryHero);
+        }
+
+        [Test]
+        public void SwapHero_DefaultsToQ_AndRoundTrips()
+        {
+            var s = new SettingsData();
+            Assert.AreEqual("Q", s.Bindings.Primary(GameAction.Swap));
+            Assert.AreEqual("SWAP HERO", KeyLabels.ActionName(GameAction.Swap));
+            s.Bindings.TryBind(GameAction.Swap, 0, "T", out _);
+            var loaded = SettingsSave.Deserialize(SettingsSave.Serialize(s), null, out var status);
+            Assert.AreEqual(SaveLoadStatus.Ok, status);
+            Assert.AreEqual("T", loaded.Bindings.Primary(GameAction.Swap));
+        }
+
+        [Test]
+        public void OlderFileWithoutSwap_KeepsItsKeys_AndSwapGetsAFreeKey()
+        {
+            // Arrange: a file saved before SWAP HERO existed, with Q taken by the hook.
+            var s = new SettingsData();
+            s.Bindings.TryBind(GameAction.Swap, 0, "T", out _);
+            s.Bindings.TryBind(GameAction.Hook, 2, "Q", out _);
+            string json = SettingsSave.Serialize(s).Replace(",\"Swap\":[\"T\"]", "");
+            StringAssert.DoesNotContain("Swap", json);
+
+            // Act
+            var loaded = SettingsSave.Deserialize(json, null, out _);
+
+            // Assert: the player's own keys stay, Swap takes the first spare key that is free (E).
+            Assert.AreEqual("Q", loaded.Bindings.Get(GameAction.Hook, 2));
+            Assert.AreEqual("E", loaded.Bindings.Primary(GameAction.Swap));
+            Assert.IsTrue(loaded.Bindings.IsValid());
+        }
+
+        [Test]
+        public void RunClock_FormatsMinutesAndHours()
+        {
+            Assert.AreEqual("0:00", RunClock.Format(0));
+            Assert.AreEqual("0:09", RunClock.Format(9));
+            Assert.AreEqual("1:15", RunClock.Format(75));
+            Assert.AreEqual("59:59", RunClock.Format(3599));
+            Assert.AreEqual("1:02:05", RunClock.Format(3725));
+            Assert.AreEqual("0:00", RunClock.Format(-4));
+        }
+
+        [Test]
         public void TutorialSeen_RoundTrips_AndIsOptionalInOlderFiles()
         {
             // Arrange
