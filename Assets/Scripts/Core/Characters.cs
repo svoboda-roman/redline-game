@@ -38,6 +38,7 @@ namespace Redline.Core
             cfg.attackRange = cfg.reaperAttackRange;
             cfg.attackReachUp = cfg.reaperAttackReachUp;
             cfg.attackCooldown = cfg.reaperAttackCooldown;
+            cfg.tier3AttackCooldown = cfg.reaperTier3AttackCooldown;
             cfg.attackActiveTime = cfg.reaperAttackActiveTime;
             cfg.baseDamage *= cfg.reaperDamageMultiplier;
             cfg.healPerHit = cfg.reaperHealPerHit;

@@ -151,6 +151,7 @@ namespace Redline.Game.Render3D
             else City();
             Lap("backdrop");
             SunsetBackdrop(); // Arena3DSunset.cs
+            BossBackdrop(); // Arena3DBossBackdrop.cs
             FloodWater();
             Haze();
             Rain();
@@ -203,6 +204,7 @@ namespace Redline.Game.Render3D
             UpdateShadows(camX - _level.localPosition.x);
             StreetUpdate(_time);
             InkUpdate(_time, dt);   // birds, mist (Arena3DTemple.cs)
+            BossBackdropUpdate(cameraPos);   // Arena3DBossBackdrop.cs
             for (int i = 0; i < _signalCount; i++)
             {
                 float s = Mathf.Repeat(_time * 0.9f + _signalPhase[i], 1f);

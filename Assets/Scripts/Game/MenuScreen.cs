@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Redline.Game
 {
     /// <summary>
-    /// A full-screen vertical selection-bar menu in the Replaced terminal style: used for the main menu (big "REDLINE"
+    /// A full-screen vertical selection-bar menu in the Replaced terminal style: used for the main menu (big game title
     /// title) and the pause menu. Items are added once with <see cref="AddItem"/>; a notice line
     /// under the title can carry a short message (e.g. points banked by the last run).
     /// </summary>
@@ -80,7 +80,7 @@ namespace Redline.Game
             if (logo != null)
             {
                 logo.filterMode = FilterMode.Point;
-                float scale = screenName == "MainMenu" ? 1.45f : 1.0f;
+                float scale = screenName == "MainMenu" ? 1.25f : 0.9f;
                 var img = new VisualElement { pickingMode = PickingMode.Ignore, name = "TitleArt" };
                 img.style.width = logo.width * scale;
                 img.style.height = logo.height * scale;

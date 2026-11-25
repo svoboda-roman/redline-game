@@ -33,6 +33,59 @@ namespace Redline.Tests
             Assert.AreEqual(katana.baseDamage * katana.reaperDamageMultiplier, c.baseDamage, 1e-5f);
         }
 
+        /// <summary>Counts the strikes started by pressing attack on <paramref name="frames"/> frames in a row at speed <paramref name="vx"/>.</summary>
+        private static int StrikesWhileMashing(PlayerCharacter who, float vx, int frames)
+        {
+            var cfg = NoWaves();
+            Characters.Apply(cfg, who);
+            var sim = new RedlineSim(cfg, Box(400, 14));
+            var p = sim.Player;
+            p.X = 10f;
+            int first = p.StrikeId;
+            for (int i = 0; i < frames; i++)
+            {
+                p.Vx = vx;   // hold the speed (tier) steady
+                sim.Step(new InputFrame { MoveX = 1f, AttackPressed = true }, Dt);
+            }
+            return p.StrikeId - first;
+        }
+
+        [Test]
+        public void ReaperAtTier3_SwingsAsFastAsThePresses_BelowItKeepsTheSlowScythe()
+        {
+            var cfg = new RedlineConfig();
+            int frames = (int)(1f / Dt);   // one second of mashing
+            int fast = StrikesWhileMashing(PlayerCharacter.Reaper, cfg.tier3Speed + 1f, frames);
+            int slow = StrikesWhileMashing(PlayerCharacter.Reaper, cfg.runSpeed * 0.5f, frames);
+            Assert.AreEqual(1, slow, "tier 1: one swing per 1.4 s");
+            Assert.AreEqual(frames, fast, "tier 3: a swing on every press");
+        }
+
+        [Test]
+        public void RoninAtTier3_KeepsTheKatanaCooldown()
+        {
+            var cfg = new RedlineConfig();
+            int frames = (int)(1f / Dt);
+            int strikes = StrikesWhileMashing(PlayerCharacter.Ronin, cfg.tier3Speed + 1f, frames);
+            Assert.LessOrEqual(strikes, (int)(1f / cfg.attackCooldown) + 1);
+        }
+
+        [Test]
+        public void ReaperReachingTier3_CutsARunningCooldown()
+        {
+            var cfg = NoWaves();
+            Characters.Apply(cfg, PlayerCharacter.Reaper);
+            var sim = new RedlineSim(cfg, Box(400, 14));
+            var p = sim.Player;
+            p.X = 10f;
+            p.Vx = 0f;
+            sim.Step(new InputFrame { AttackPressed = true }, Dt);
+            Assert.Greater(p.AttackCooldownTimer, 1f, "a slow swing started");
+            p.Vx = cfg.tier3Speed + 1f;
+            sim.Step(new InputFrame { MoveX = 1f }, Dt);
+            Assert.LessOrEqual(p.AttackCooldownTimer, cfg.reaperTier3AttackCooldown);
+        }
+
         [Test]
         public void ReaperStrike_ThatConnects_HealsOneHp()
         {

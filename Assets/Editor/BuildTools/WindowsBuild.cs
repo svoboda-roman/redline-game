@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Redline.BuildTools
 {
     /// <summary>
-    /// Builds a Windows 64-bit player into Build/Windows/Redline.exe.
+    /// Builds a Windows 64-bit player into Build/Windows/X - Requiem for an Angel.exe.
     /// Batch: Unity -batchmode -quit -projectPath . -executeMethod Redline.BuildTools.WindowsBuild.Run -logFile build.log
     /// </summary>
     public static class WindowsBuild
@@ -22,7 +22,7 @@ namespace Redline.BuildTools
             var options = new BuildPlayerOptions
             {
                 scenes = scenes,
-                locationPathName = Path.Combine(outDir, "Redline.exe"),
+                locationPathName = Path.Combine(outDir, "X - Requiem for an Angel.exe"),
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None,
             };

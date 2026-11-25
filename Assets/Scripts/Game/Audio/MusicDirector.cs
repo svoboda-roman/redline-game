@@ -311,6 +311,9 @@ namespace Redline.Game.Audio
                 case MusicState.Training:
                     calmTarget = Tier >= 3 ? AudioRules.DbToLinear(AudioMix.TrainingTier3LiftDb) : 1f;
                     break;
+                case MusicState.Level when _intense == null:
+                    calmTarget = 1f;   // a single-track level (the boss fight): full volume, no tier crossfade
+                    break;
                 case MusicState.Level:
                     calmTarget = AudioRules.DbToLinear(mix.CalmDb) * lift;
                     intenseTarget = AudioRules.DbToLinear(mix.IntenseDb) * lift;

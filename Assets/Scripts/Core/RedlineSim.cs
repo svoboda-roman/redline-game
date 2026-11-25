@@ -87,6 +87,9 @@ namespace Redline.Core
 
         public int Kills { get; private set; }
 
+        /// <summary>Endless score and kill combo (only endless runs score; see <see cref="ScoreKeeper"/>).</summary>
+        public ScoreKeeper Score { get; }
+
         /// <summary>Increments on every <see cref="Restart"/>, so views can tell a fresh run apart.</summary>
         public int RunId { get; private set; }
 
@@ -117,6 +120,7 @@ namespace Redline.Core
             _projectiles = new List<Projectile>(_cfg.projectileMaxCount);
             _freeProjectiles = new List<Projectile>(_cfg.projectileMaxCount);
             for (int i = 0; i < _cfg.projectileMaxCount; i++) _freeProjectiles.Add(new Projectile());
+            Score = new ScoreKeeper(_cfg);
             Restart();
         }
 
@@ -149,6 +153,7 @@ namespace Redline.Core
             BreakTimer = _cfg.firstWaveDelay;
             EnemiesAlive = 0;
             Kills = 0;
+            Score.Reset();
             RunId++;
         }
 
@@ -245,6 +250,7 @@ namespace Redline.Core
             }
             if (State == SimState.Victory || State == SimState.GameOver) return;
             Elapsed += dt;
+            Score.Tick(dt);
 
             if (State == SimState.WaveBreak)
             {
@@ -478,6 +484,8 @@ namespace Redline.Core
             p.HookCooldownTimer = Dec(p.HookCooldownTimer, dt);
             if (p.Hooked) p.HookTime += dt;
             p.AttackCooldownTimer = Dec(p.AttackCooldownTimer, dt);
+            // At speed tier 3 a slower weapon's limit lifts (the Reaper): a running cooldown is cut to the tier-3 one.
+            if (_cfg.tier3AttackCooldown >= 0f && PlayerTier >= 3) p.AttackCooldownTimer = MathF.Min(p.AttackCooldownTimer, _cfg.tier3AttackCooldown);
             p.AttackTimer = Dec(p.AttackTimer, dt);
             p.JumpBufferTimer = Dec(p.JumpBufferTimer, dt);
             p.AttackBufferTimer = Dec(p.AttackBufferTimer, dt);
@@ -525,13 +533,16 @@ namespace Redline.Core
             }
         }
 
+        /// <summary>Time between strikes right now: the tier-3 value at full speed when the character has one.</summary>
+        public float AttackCooldownNow => _cfg.tier3AttackCooldown >= 0f && PlayerTier >= 3 ? _cfg.tier3AttackCooldown : _cfg.attackCooldown;
+
         private void TryStartAttack(Player p)
         {
             if (p.AttackBufferTimer <= 0f || p.AttackCooldownTimer > 0f) return;
             if (p.Hooked && _cfg.attackOnHook == 0) return;   // e.g. the Reaper: rope in one hand, the scythe needs both (buffer kept)
             p.AttackBufferTimer = 0f;
             p.AttackTimer = _cfg.attackActiveTime;
-            p.AttackCooldownTimer = _cfg.attackCooldown;
+            p.AttackCooldownTimer = AttackCooldownNow;
             p.StrikeId++;
             Emit(SimEventType.Attack, p.Center);
         }
@@ -1282,6 +1293,7 @@ namespace Redline.Core
         private void KillEnemy(Enemy e, int tier)
         {
             Kills++;
+            if (Endless && !Training && _map.Story == null) Score.OnKill(e.Kind, e.IsBoss);
             Emit(SimEventType.Kill, e.Center, tier, (int)e.Kind);
             if (e.IsBoss) Emit(SimEventType.BossDown, e.Center, tier);
             RollOrbDrop(e);
@@ -1791,6 +1803,7 @@ namespace Redline.Core
             p.Chain = 0;
             p.ChainTimer = 0f;
             p.AttackTimer = 0f;
+            Score.OnHurt();
             ReleaseHook();
             if (p.Sliding) TryEndSlide();
             if (spike)

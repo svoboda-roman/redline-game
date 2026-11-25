@@ -15,6 +15,7 @@ All audio in `Assets/Resources/Audio/` was chosen for Redline from freely licens
 "Death of Kings" Kevin MacLeod (incompetech.com)  
 "Night Vigil" Kevin MacLeod (incompetech.com)  
 "Mountain Emperor" Kevin MacLeod (incompetech.com)  
+"Final Battle of the Dark Wizards" Kevin MacLeod (incompetech.com)  
 Licensed under Creative Commons: By Attribution 4.0 License  
 http://creativecommons.org/licenses/by/4.0/
 
@@ -34,6 +35,7 @@ Source: https://incompetech.com/music/royalty-free/music.html
 | victory.ogg | Egmont Overture Finale | Victory: triumphant orchestral finale (Beethoven, public-domain composition; Kevin MacLeod edit of a MusOpen recording) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 1:43 |
 | game_over.ogg | Death of Kings | Game over: sombre deep brass remembrance (2:24) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 2:24 |
 | training_calm.ogg | Night Vigil | Training / upgrade screen: slow mystical choir, flute, cellos | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 4:48 |
+| boss_bill.mp3 | Final Battle of the Dark Wizards | Story boss fight (Big Tentacle Bill), from his intro to his death: choir, heavy percussion, horns, trumpets; dark, intense, epic. Kept as the downloaded MP3 (2026-11-25, https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500085) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 4:32 |
 | bonus_taiko.ogg | Mountain Emperor | Optional: taiko drums + gamelan, boss/climax or loop03 alternative | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 3:20 |
 
 ## SFX and ambience (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)

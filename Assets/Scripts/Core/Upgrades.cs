@@ -368,6 +368,17 @@ namespace Redline.Core
 
         private readonly System.Collections.Generic.Dictionary<string, int> _best = new System.Collections.Generic.Dictionary<string, int>();
 
+        /// <summary>Best endless score (0 = none yet).</summary>
+        public int HighScore { get; private set; }
+
+        /// <summary>Records an endless run's score; returns true when it beats the high score.</summary>
+        public bool RecordScore(int score)
+        {
+            if (score <= HighScore) return false;
+            HighScore = score;
+            return true;
+        }
+
         /// <summary>Best wave reached on a level (0 = never played).</summary>
         public int BestWave(string level) => level != null && _best.TryGetValue(level, out int w) ? w : 0;
 
@@ -394,6 +405,7 @@ namespace Redline.Core
             CosmeticsOwned = 1;
             Equipped = CosmeticKind.Crimson;
             _best.Clear();
+            HighScore = 0;
         }
 
         /// <summary>Sets a level directly (loading a save), clamped to 0..max level of the config.</summary>

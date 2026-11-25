@@ -88,7 +88,7 @@ namespace Redline.Game.Audio
             _root.Add(panel);
 
             var data = Parse(LoadText());
-            AddLine("REDLINE", MenuKit.Black, MenuKit.Entry, UiTheme.Bone, 0);
+            AddLine(GameTitle.Display, MenuKit.Black, MenuKit.Entry, UiTheme.Bone, 0);
             AddLine("FONT", MenuKit.Black, MenuKit.Label, UiTheme.Dim, 12);
             AddLine("DEPARTURE MONO - HELENA ZHANG - SIL OFL 1.1", MenuKit.Bold, MenuKit.Label, MenuKit.Steel, 2);
             AddLine("MUSIC", MenuKit.Black, MenuKit.Label, UiTheme.Dim, 12);

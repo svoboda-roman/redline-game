@@ -63,6 +63,11 @@ namespace Redline.Game
         private VisualElement _waveRow, _foesRow;
         // Endless: the run time under FOES. Story: the death counter (the only thing in the top-right column).
         private VisualElement _timeRow, _deathRow;
+        // Endless score: SCORE / BEST rows, and the kill combo (streak towards the multiplier, with its time window).
+        private VisualElement _scoreRow, _bestRow, _comboBox, _comboBar;
+        private Label _scoreCaption, _scoreValue, _bestCaption, _bestValue, _comboLabel;
+        private int _shownScore = -1, _shownBest = -1, _shownStreak = -1, _shownComboBarPx = -1, _comboFlashUntilFrame;
+        private bool _shownScoreRows;
         private Label _timeCaption, _timeValue, _deathCaption, _deathValue;
         private int _shownSeconds = -1, _shownDeaths = -1;
         private bool? _shownStoryColumn;
@@ -304,19 +309,96 @@ namespace Redline.Game
             _deathRow.Add(_deathCaption);
             _deathValue = Lbl("0", 12, UiTheme.Bone);
             _deathRow.Add(_deathValue);
+            _scoreRow = RowOf(_tr, Justify.FlexEnd);
+            _scoreCaption = Lbl("SCORE", 8, UiTheme.Orange);
+            _scoreRow.Add(_scoreCaption);
+            _scoreValue = Lbl("0", 12, UiTheme.Bone);
+            _scoreRow.Add(_scoreValue);
+            _bestRow = RowOf(_tr, Justify.FlexEnd);
+            _bestCaption = Lbl("BEST", 8, UiTheme.Dim);
+            _bestRow.Add(_bestCaption);
+            _bestValue = Lbl("0", 8, UiTheme.Dim);
+            _bestRow.Add(_bestValue);
+            _comboBox = new VisualElement { pickingMode = PickingMode.Ignore };
+            _comboBox.style.alignItems = Align.FlexEnd;
+            _comboLabel = Lbl("", 12, UiTheme.Bone);
+            _comboBox.Add(_comboLabel);
+            _comboBar = new VisualElement { pickingMode = PickingMode.Ignore };
+            _comboBar.style.backgroundColor = UiTheme.Orange;
+            _comboBox.Add(_comboBar);
+            _comboBox.style.display = DisplayStyle.None;
+            _tr.Add(_comboBox);
+            _scoreRow.style.display = DisplayStyle.None;   // UpdateScore shows them in endless runs
+            _bestRow.style.display = DisplayStyle.None;
             _relayout.Add(() =>
             {
                 _timeCaption.style.marginRight = 3f * _texel;
                 _deathCaption.style.marginRight = 3f * _texel;
                 _timeRow.style.marginTop = _texel;
+                _scoreCaption.style.marginRight = 3f * _texel;
+                _bestCaption.style.marginRight = 3f * _texel;
+                _scoreRow.style.marginTop = 3f * _texel;
+                _comboBox.style.marginTop = 2f * _texel;
+                _comboBar.style.height = Mathf.Max(1f, Mathf.Round(_texel));
             });
         }
+
+        /// <summary>Endless only: score, best and the kill combo ("STREAK 5/8" until the multiplier starts, then "x2 COMBO").</summary>
+        private void UpdateScore(RedlineSim sim)
+        {
+            bool show = sim.Endless && !sim.StoryMode;   // story levels run random waves too, but do not score
+            if (show != _shownScoreRows)
+            {
+                _shownScoreRows = show;
+                var d = show ? DisplayStyle.Flex : DisplayStyle.None;
+                _scoreRow.style.display = d;
+                _bestRow.style.display = d;
+                if (!show) { _comboBox.style.display = DisplayStyle.None; _shownStreak = -1; }
+            }
+            if (!show) return;
+            var score = sim.Score;
+            if (score.Score != _shownScore)
+            {
+                _shownScore = score.Score;
+                _scoreValue.text = FormatScore(score.Score);
+            }
+            int best = Mathf.Max(_game.HighScore, score.Score);
+            if (best != _shownBest)
+            {
+                _shownBest = best;
+                _bestValue.text = FormatScore(best);
+            }
+            int streak = score.Streak;
+            if (streak != _shownStreak)
+            {
+                if (streak > _shownStreak && streak > 0) _comboFlashUntilFrame = Time.frameCount + (UiTheme.ReducedMotion ? 1 : 3);
+                _shownStreak = streak;
+                _comboBox.style.display = streak > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (streak > 0)
+                {
+                    int mult = score.Multiplier;
+                    int step = Mathf.Max(1, sim.Config.scoreComboKillsPerStep);
+                    _comboLabel.text = mult > 1 ? "x" + mult + " COMBO" : "STREAK " + streak + "/" + step;
+                    _comboBar.style.backgroundColor = mult > 1 ? UiTheme.BloodBright : UiTheme.Orange;
+                }
+            }
+            if (streak <= 0) return;
+            var c = Time.frameCount < _comboFlashUntilFrame ? Color.white : score.Multiplier > 1 ? UiTheme.BloodBright : UiTheme.Bone;
+            if (_comboLabel.resolvedStyle.color != c) _comboLabel.style.color = c;
+            int px = Mathf.RoundToInt(Mathf.Clamp01(score.StreakTimer / sim.Config.scoreComboWindow) * 32f * _texel);
+            if (px != _shownComboBarPx) { _shownComboBarPx = px; _comboBar.style.width = px; }
+        }
+
+        /// <summary>Score with thin spaces between thousands: 12350 -> "12 350".</summary>
+        public static string FormatScore(int score) =>
+            score.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', ' ');
 
         private void BindLevel(RedlineSim sim)
         {
             _shownSim = sim;
             if (_hpMax != sim.Config.playerMaxHp) FillHp(sim.Config.playerMaxHp);
             _shownWave = -1; _shownEnemies = -1; _shownBannerWave = -1; _shownSeconds = -1; _shownDeaths = -1;
+            _shownScore = -1; _shownBest = -1; _shownStreak = -1; _shownComboBarPx = -1; _shownScoreRows = !(sim.Endless && !sim.StoryMode);   // the opposite of what UpdateScore wants, so it sets the rows once
             _shownState = (SimState)(-1);
             _shownHp = -1;
             _levelAge = 0f; _shownLevelStep = -1;
@@ -585,7 +667,11 @@ namespace Redline.Game
                 UpdateBuffs(sim);
                 UpdateHp(sim);
                 UpdateChain(sim);
-                if (!training) UpdateRight(sim, dt);
+                if (!training)
+                {
+                    UpdateRight(sim, dt);
+                    UpdateScore(sim);
+                }
             }
             UpdateToasts(sim, dt, k);
             if (!training) UpdateBanner(sim); else if (!_shownTraining || _bannerBox.resolvedStyle.display != DisplayStyle.None) HideBanner();
@@ -777,6 +863,15 @@ namespace Redline.Game
             _foesRow.style.display = on;
             _timeRow.style.display = on;
             _deathRow.style.display = story ? DisplayStyle.Flex : DisplayStyle.None;
+            if (story)
+            {
+                // no score in the story (UpdateScore does not run there)
+                _scoreRow.style.display = DisplayStyle.None;
+                _bestRow.style.display = DisplayStyle.None;
+                _comboBox.style.display = DisplayStyle.None;
+                _shownScoreRows = false;
+                _shownStreak = -1;
+            }
             // the endless challenges are not part of the story
             if (_objectives != null) _objectives.style.display = story || string.IsNullOrEmpty(_objectives.text) ? DisplayStyle.None : DisplayStyle.Flex;
         }
@@ -824,8 +919,14 @@ namespace Redline.Game
                     SetBanner("", sim.Endless ? "WAVE " + sim.CurrentWave : "WAVE " + sim.CurrentWave + "/" + sim.WaveCount, "");
                     break;
                 case SimState.GameOver:
-                    SetBanner("RUN ENDED", "WAVE " + sim.CurrentWave + " - " + sim.Kills + " KILLS",
-                        "[" + ControlLabels.Get(GameAction.Restart) + "] / [SELECT] UPGRADES");
+                    string run = "WAVE " + sim.CurrentWave + " - " + sim.Kills + " KILLS";
+                    if (sim.Endless && !sim.StoryMode)
+                    {
+                        int sc = sim.Score.Score;
+                        bool record = sc > 0 && sc > _game.HighScore;
+                        run += "\nSCORE " +FormatScore(sc) + (record ? " - NEW HIGHSCORE!" : " - BEST " + FormatScore(_game.HighScore));
+                    }
+                    SetBanner("RUN ENDED", run, "[" + ControlLabels.Get(GameAction.Restart) + "] / [SELECT] UPGRADES");
                     break;
                 case SimState.Victory when sim.StoryMode:
                     SetBanner("TO BE CONTINUED", "THE BOSS AWAITS", "");

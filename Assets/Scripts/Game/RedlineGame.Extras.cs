@@ -376,6 +376,10 @@ namespace Redline.Game
             if (_training != null || Sim == null || _story) return;
             int reached = Sim.State == SimState.Victory ? Sim.WaveCount : Sim.WaveIndex + (Sim.State == SimState.WaveBreak ? 0 : 1);
             if (_store.State.RecordWave(LevelName, reached)) Debug.Log("Redline: new best wave " + reached + " on " + LevelName);
+            if (Sim.Endless && !CaptureRun) _store.State.RecordScore(Sim.Score.Score);
         }
+
+        /// <summary>Best endless score saved so far (the run in progress is recorded when it ends).</summary>
+        public int HighScore => _store.State.HighScore;
     }
 }

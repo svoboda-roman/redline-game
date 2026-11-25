@@ -47,6 +47,7 @@ namespace Redline.Core
             sb.Append(",\"spins\":").Append(state.Spins.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"cosmetics\":").Append(state.CosmeticsOwned.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"equipped\":").Append(((int)state.Equipped).ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"highscore\":").Append(state.HighScore.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"best\":{");
             bool firstBest = true;
             foreach (var kv in state.BestWaves)
@@ -122,6 +123,8 @@ namespace Redline.Core
             if (root.TryGetValue("cosmetics", out var co) && TryInt(co, out int ow)) owned = ow;
             if (root.TryGetValue("equipped", out var eq) && TryInt(eq, out int e)) equipped = e;
             state.SetCosmetics(owned, equipped);
+            // Optional: endless high score (older saves have none).
+            if (root.TryGetValue("highscore", out var hs) && TryInt(hs, out int high) && high > 0) state.RecordScore(high);
             if (root.TryGetValue("best", out var b) && b is Dictionary<string, object> best)
                 foreach (var kv in best)
                     if (TryInt(kv.Value, out int wave) && wave > 0) state.RecordWave(kv.Key, wave);

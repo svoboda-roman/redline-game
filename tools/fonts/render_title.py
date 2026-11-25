@@ -1,4 +1,4 @@
-"""Renders the main-menu title "REDLINE" as a blood-red brush-stroke title (pixel art), from the Yuji Syuku font (OFL).
+"""Renders the main-menu title "X: Requiem for an Angel" (a huge "X:" over "REQUIEM FOR AN ANGEL") as a blood-red brush-stroke title (pixel art), from the Yuji Syuku font (OFL).
 
 The font's letter shapes are thickened and then "painted": edges frayed by a noise displacement, dry-brush streaks
 running along the stroke direction, a few ink drops flicked off the strokes, a dark crimson rim and a soft ink shadow.
@@ -10,19 +10,16 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 font_path, out = sys.argv[1], sys.argv[2]
-text = "REDLINE"
-size = 300
+# (text, font size, stroke thickening, dilate, fray): the big mark, then the subtitle under it, both left-aligned.
+# The subtitle is thinner and frays less so its small letters stay readable.
+lines = [("X:", 400, 7, 7, 1.0), ("REQUIEM FOR AN ANGEL", 132, 1, 3, 0.35)]
+gap = 22
 rng = np.random.default_rng(7)
-font = ImageFont.truetype(font_path, size)
-l, t, r, b = font.getbbox(text)
+fonts = [ImageFont.truetype(font_path, ln[1]) for ln in lines]
+boxes = [f.getbbox(ln[0]) for f, ln in zip(fonts, lines)]
 pad = 70
-W, H = (r - l) + pad * 2, (b - t) + pad * 2
-
-# Letter mask, thickened into heavy brush strokes.
-m = Image.new("L", (W, H), 0)
-ImageDraw.Draw(m).text((pad - l, pad - t), text, font=font, fill=255, stroke_width=7, stroke_fill=255)
-m = m.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(2))
-M = np.asarray(m, dtype=np.float32) / 255.0
+W = max(r - l for l, t, r, b in boxes) + pad * 2
+H = sum(b - t for l, t, r, b in boxes) + gap * (len(lines) - 1) + pad * 2
 
 
 def smooth_noise(h, w, cell, seed):
@@ -31,9 +28,22 @@ def smooth_noise(h, w, cell, seed):
     return np.asarray(im, dtype=np.float32)[:h, :w] / 255.0
 
 
+# Letter mask, thickened into heavy brush strokes; fray = how strongly each line's edges get displaced.
+M = np.zeros((H, W), np.float32)
+fray = np.zeros((H, W), np.float32)
+y = pad
+for f, (text, _, stroke, dil, fr), (l, t, r, b) in zip(fonts, lines, boxes):
+    m = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(m).text((pad - l, y - t), text, font=f, fill=255, stroke_width=stroke, stroke_fill=255)
+    m = m.filter(ImageFilter.MaxFilter(dil)).filter(ImageFilter.GaussianBlur(2))
+    M = np.maximum(M, np.asarray(m, dtype=np.float32) / 255.0)
+    y0, y1 = max(0, y - 40), min(H, y + (b - t) + 40)
+    fray[y0:y1] = np.maximum(fray[y0:y1], fr)
+    y += (b - t) + gap
+
 # Frayed edges: displace the mask with low-frequency noise (more along x, the brush direction).
-dx = (smooth_noise(H, W, 18, 1) - 0.5) * 16
-dy = (smooth_noise(H, W, 18, 2) - 0.5) * 7
+dx = (smooth_noise(H, W, 18, 1) - 0.5) * 16 * fray
+dy = (smooth_noise(H, W, 18, 2) - 0.5) * 7 * fray
 yy, xx = np.mgrid[0:H, 0:W]
 sx = np.clip(xx + dx, 0, W - 1).astype(int)
 sy = np.clip(yy + dy, 0, H - 1).astype(int)

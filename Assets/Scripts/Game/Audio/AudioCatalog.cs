@@ -175,6 +175,14 @@ namespace Redline.Game.Audio
         private static readonly MusicTrackDef Loop03Calm = new MusicTrackDef("Music/loop03_calm", 0f, 327.9f);
         private static readonly MusicTrackDef Loop03Intense = new MusicTrackDef("Music/loop03_intense", 0f, 555.3f);
         private static readonly MusicTrackDef BonusTaiko = new MusicTrackDef("Music/bonus_taiko", 0f, 197.1f);
+        /// <summary>Big Tentacle Bill's fight ("Final Battle of the Dark Wizards", 4:32, 256 kbps MP3 as downloaded).</summary>
+        private static readonly MusicTrackDef BossBill = new MusicTrackDef("Music/boss_bill", 0f, 270.5f);
+
+        /// <summary>
+        /// Music key of the story boss fight: from Bill's intro (he wakes as the player enters his room) to his death
+        /// one track plays at full volume, with no calm/intense crossfade.
+        /// </summary>
+        public const string BossKey = "Boss";
 
         /// <summary>CALM and INTENSE tracks of a level (unknown levels use Loop01's pair).</summary>
         public static void LevelPair(string level, out MusicTrackDef calm, out MusicTrackDef intense)
@@ -184,6 +192,7 @@ namespace Redline.Game.Audio
                 case "Loop02": calm = Loop02Calm; intense = Loop02Intense; return;
                 case "Loop03": calm = Loop03Calm; intense = Loop03Intense; return;
                 case "Arena01": calm = Loop03Calm; intense = BonusTaiko; return;
+                case BossKey: calm = BossBill; intense = null; return;
                 default: calm = Loop01Calm; intense = Loop01Intense; return;
             }
         }

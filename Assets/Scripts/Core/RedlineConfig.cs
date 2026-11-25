@@ -143,6 +143,25 @@ namespace Redline.Core
         /// <summary>Endless levels: every Nth wave also brings a boss brute with bossHpMultiplier times the HP.</summary>
         public int bossEveryWaves = 10;
         public float bossHpMultiplier = 8f;
+        // ------------------------------------------------------------------ endless score (see ScoreKeeper)
+
+        /// <summary>Endless score per kill, by enemy difficulty (the easiest, a grunt, is worth 50).</summary>
+        public int scoreGrunt = 50;
+        public int scoreDrone = 75;
+        public int scoreShooter = 100;
+        public int scoreKamikaze = 100;
+        public int scoreShield = 150;
+        public int scoreSummoner = 200;
+        public int scoreBrute = 250;
+        /// <summary>A wave boss is worth this many times its kind's points.</summary>
+        public int scoreBossMultiplier = 10;
+        /// <summary>Combo: the next kill must come within this many seconds (and without taking a hit) to keep the streak.</summary>
+        public float scoreComboWindow = 5f;
+        /// <summary>Combo: every this many streak kills raise the multiplier by 1 (8 kills x2, 16 x3, ...).</summary>
+        public int scoreComboKillsPerStep = 8;
+        /// <summary>Combo: highest multiplier.</summary>
+        public int scoreComboMaxMultiplier = 5;
+
         /// <summary>Shock floor ('E' tiles): live for shockOnTime, then dead for shockOffTime (seconds), repeating.</summary>
         public float shockOnTime = 1.4f;
         public float shockOffTime = 2.2f;
@@ -224,6 +243,13 @@ namespace Redline.Core
         public float reaperAttackReachUp = 1.3f;
         /// <summary>Reaper: time between strikes (s) - the scythe swings slower than the katana.</summary>
         public float reaperAttackCooldown = 1.4f;
+        /// <summary>
+        /// Time between strikes at speed tier 3 (s); below 0 = attackCooldown at every tier. The Reaper sets it from
+        /// reaperTier3AttackCooldown: at full speed the scythe's limit is gone.
+        /// </summary>
+        public float tier3AttackCooldown = -1f;
+        /// <summary>Reaper: time between strikes at speed tier 3 (0 = she can swing as fast as the button is pressed).</summary>
+        public float reaperTier3AttackCooldown = 0f;
         /// <summary>Reaper: how long a strike's hitbox stays active (s).</summary>
         public float reaperAttackActiveTime = 0.3f;
         /// <summary>Reaper: strike damage multiplier over the katana's baseDamage.</summary>
@@ -486,6 +512,12 @@ namespace Redline.Core
             Positive(nameof(inputBufferTime), inputBufferTime);
             Positive(nameof(spawnSpacing), spawnSpacing);
             Positive(nameof(chainWindow), chainWindow);
+            Positive(nameof(scoreComboWindow), scoreComboWindow);
+            if (scoreGrunt < 1 || scoreDrone < 1 || scoreShooter < 1 || scoreKamikaze < 1 || scoreShield < 1 || scoreSummoner < 1 || scoreBrute < 1)
+                errors.Add("enemy score values must be >= 1");
+            if (scoreBossMultiplier < 1) errors.Add("scoreBossMultiplier must be >= 1");
+            if (scoreComboKillsPerStep < 1) errors.Add("scoreComboKillsPerStep must be >= 1");
+            if (scoreComboMaxMultiplier < 1) errors.Add("scoreComboMaxMultiplier must be >= 1");
             if (spikeSpeedKeep < 0f || spikeSpeedKeep > 1f) errors.Add("spikeSpeedKeep must be 0-1");
             Positive(nameof(gruntHp), gruntHp);
             Positive(nameof(bruteHp), bruteHp);

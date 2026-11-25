@@ -526,7 +526,7 @@ namespace Redline.Game
             _settingsScreen.Init(_audio.PlayPreview);
 
             _mainMenu = gameObject.AddComponent<MenuScreen>();
-            _mainMenu.Init("MainMenu", 90f, "REDLINE", true);
+            _mainMenu.Init("MainMenu", 90f, GameTitle.Display, true);
             // STORY MODE: its own map and rules (RedlineGame.Story.cs). ENDLESS MODE: character, then map, then the run.
             _mainMenu.AddItem("STORY MODE", OpenStoryMenu);
             _mainMenu.AddItem("ENDLESS MODE", OpenCharacterSelect);
