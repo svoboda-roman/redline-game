@@ -289,6 +289,8 @@ namespace Redline.Game.Audio
             // Bill's fight has its own track: it starts with his intro (he wakes when the player walks into his room,
             // every time - also after a respawn) and runs until he dies; a respawn puts him to sleep (story music again).
             if (sim.Boss != null && sim.Boss.Move != BossMove.Dormant && sim.State != SimState.Victory) _levelKey = AudioCatalog.BossKey;
+            // The story intro (and the Ronin getting up after it) has its own track; the level music fades in after.
+            if (_game != null && _game.IntroPlaying) _levelKey = AudioCatalog.IntroKey;
             if ((_mainMenu != null && _mainMenu.Visible) || CreditsScreen.AnyVisible) return MusicState.Menu;
             if (_upgrades != null && _upgrades.Visible) return MusicState.Upgrades;
             var current = _music.State;

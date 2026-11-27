@@ -1,3 +1,4 @@
+;zone crypt
 ;wrap
 ;Loop02 "Overpass" - a ring in six sections (x ranges), width 112, height 24 (y counts up from the floor row):
 ;  0-15 runway (start)   16-31 hook gate: lamp anchor (x19-24, y8) over a 4-wide spike trench (x21-24)

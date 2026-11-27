@@ -1,5 +1,5 @@
-"""Shield: riot heavy (body 1.1 x 1.6) behind a tall tower shield carried on its FRONT (+X, facing right).
-Gunmetal slab shield with a smoked view slit and an amber emissive rim; heavy shoulders, amber visor.
+"""Shield: fallen angel (body 1.1 x 1.6) behind a grave-slab tower shield carried on its FRONT (+X, facing right).
+Black plate, a faceless porcelain mask with a red tear, a cracked halo, one black wing and one torn down to bone.
 
 States: idle, walk, turn (body yaws toward camera; the game flips the sprite after the last frame),
 block (shield braced forward, rim flares), hurt, death.  Visibility groups: flare.
@@ -11,26 +11,86 @@ import kit  # noqa: E402
 from kit import part, cat, box, tube, ellipsoid, ecyl, shell, lathe, extrude2d, S, C, TAU  # noqa: E402
 
 
+def _ring(cx, cz, r0, r1, n, skip=(), y0=0.0, t=0.012, a_off=0.0, fill=0.8):
+    """Flat ring in the XZ plane (faces the camera) built from n arc segments; indices in skip are missing."""
+    import math
+    seg = []
+    for j in range(n):
+        if j in skip:
+            continue
+        a0 = a_off + TAU * j / n
+        pts = []
+        for t_ in (0, 1):
+            a = a0 + t_ * TAU / n * fill
+            pts.append((cx + r1 * math.cos(a), cz + r1 * math.sin(a)))
+        for t_ in (1, 0):
+            a = a0 + t_ * TAU / n * fill
+            pts.append((cx + r0 * math.cos(a), cz + r0 * math.sin(a)))
+        seg.append(extrude2d(pts, y0, t))
+    return cat(*seg)
+
+
+def _wing(root, span, drop, y0, t=0.02, feathers=6, ragged=0.0):
+    """Folded wing seen from the side (XZ plane): a leading edge up and back from root, feathers hanging down."""
+    rx, rz = root
+    elbow = (rx - span * 0.35, rz + drop * 0.9)
+    tip = (rx - span, rz + drop * 0.55)
+    pts = [(rx, rz), elbow, tip]
+    for k in range(feathers + 1):
+        u = k / feathers
+        x = tip[0] + (rx - 0.02 - tip[0]) * u
+        z = tip[1] - drop * (0.55 + 0.9 * (1 - abs(u - 0.35))) - (ragged * (k % 2))
+        pts.append((x, z))
+        if k < feathers:
+            pts.append((x + (rx - tip[0]) / feathers * 0.5, z + drop * 0.35))
+    pts.append((rx, rz - drop * 0.25))
+    return extrude2d(pts, y0, t)
+
+
+def _claws(side, n=3, length=0.09, r=0.012, spread=0.022):
+    w = 'wr_' + side
+    return [tube((0.02, (k - (n - 1) / 2) * spread, -0.06), (0.06, (k - (n - 1) / 2) * spread * 1.3, -0.06 - length), r, 0.002, 6)
+            for k in range(n)]
+
+
 def build():
     rp = kit.humanoid(thigh=0.35, shin=0.34, ankle=0.08, hip_w=0.11, spine=0.12, chest=0.19, neck=0.17, head=0.06,
                       sh_w=0.21, sh_z=0.13, upper=0.25, fore=0.23)
     kit.set_rig(rp)
-    kit.legs(thigh_mat='olive', shin_mat='gunmetal', r=(0.085, 0.065, 0.065, 0.052), boot=(0.20, 0.10, 0.08),
+    # the fallen angel: black plate, a faceless porcelain mask, a cracked halo, torn black wings, a grave-slab shield
+    kit.legs(thigh_mat='helmet', shin_mat='helmet', boot_mat='helmet', r=(0.085, 0.065, 0.065, 0.052), boot=(0.20, 0.09, 0.08),
              knee_mat='gunmetal', shin_guard='gunmetal')
-    kit.arms({'R': ('olive', 'gunmetal'), 'L': ('olive', 'gunmetal')}, r=(0.055, 0.048, 0.052, 0.046), hand=(0.075, 0.065, 0.08))
-    part('hips', 'pelvis_geo', 'pelvis', 'olive', ellipsoid((0, 0, -0.02), (0.15, 0.17, 0.11)))
-    part('tassets', 'pelvis_geo', 'pelvis', 'gunmetal', shell((0, 0), -120, 120, [(0.02, 0.17, 0.19), (-0.20, 0.20, 0.22)], 12))
-    part('belly', 'spine_geo', 'spine', 'olive', ellipsoid((0.0, 0, 0.07), (0.14, 0.16, 0.13)))
-    part('cuirass', 'chest_geo', 'chest', 'gunmetal', ellipsoid((0.03, 0, 0.05), (0.19, 0.22, 0.19)))
-    part('collar', 'chest_geo', 'chest', 'gunmetal', shell((0, 0), 40, 320, [(0.16, 0.13, 0.15), (0.30, 0.16, 0.18)], 14))
+    kit.arms({'R': ('helmet', 'helmet'), 'L': ('helmet', 'helmet')}, r=(0.055, 0.048, 0.052, 0.046), hand=(0.075, 0.065, 0.08),
+             hand_mat='gunmetal')
+    part('claws_L', 'wr_L', 'wr_L', 'gunmetal', cat(*_claws('L', length=0.08, r=0.014)))
+    part('hips', 'pelvis_geo', 'pelvis', 'helmet', ellipsoid((0, 0, -0.02), (0.15, 0.17, 0.11)))
+    part('robe_skirt', 'pelvis_geo', 'pelvis', 'shroud', shell((0, 0), -140, 140, [(0.02, 0.17, 0.19), (-0.36, 0.23, 0.25)], 14,
+         jag=[0.0, -0.05, 0.0, -0.07, 0.02, -0.04, 0.0, -0.07, 0.0, -0.04, 0.02, -0.06, 0.0, -0.05, 0.0]))
+    part('belly', 'spine_geo', 'spine', 'helmet', ellipsoid((0.0, 0, 0.07), (0.14, 0.16, 0.13)))
+    part('cuirass', 'chest_geo', 'chest', 'helmet', ellipsoid((0.03, 0, 0.05), (0.19, 0.22, 0.19)))
+    part('cuirass_ridge', 'chest_geo', 'chest', 'gunmetal', box((0.21, 0, 0.04), (0.02, 0.03, 0.24)))
+    part('belt', 'chest_geo', 'chest', 'olive', ecyl((0.03, 0), -0.13, -0.10, 0.19, 0.22, 20))
+    part('gorget', 'chest_geo', 'chest', 'gunmetal', shell((0, 0), 40, 320, [(0.16, 0.13, 0.15), (0.26, 0.15, 0.17)], 14))
     for s, sy in (('R', -1), ('L', 1)):
-        part('pauldron_' + s, 'sh_' + s, 'sh_' + s, 'gunmetal', ellipsoid((0.0, sy * 0.04, 0.0), (0.13, 0.11, 0.10)))
+        part('pauldron_' + s, 'sh_' + s, 'sh_' + s, 'helmet', cat(ellipsoid((0.0, sy * 0.04, 0.0), (0.13, 0.11, 0.10)),
+                                                                  tube((0.0, sy * 0.05, 0.08), (-0.06, sy * 0.06, 0.20), 0.03, 0.002, 6)))
+    # wings: the far one whole, the near one torn down to bare bone and a few rags of feather
+    part('wing_far', 'chest_geo', 'chest', 'feather', _wing((-0.14, 0.14), 0.62, 0.42, 0.12, ragged=0.05), smooth=False)
+    part('wing_near_bone', 'chest_geo', 'chest', 'bone', cat(tube((-0.14, -0.10, 0.12), (-0.32, -0.12, 0.48), 0.022, 0.016, 8),
+                                                             tube((-0.32, -0.12, 0.48), (-0.58, -0.13, 0.34), 0.016, 0.008, 8),
+                                                             tube((-0.58, -0.13, 0.34), (-0.62, -0.13, 0.10), 0.008, 0.002, 6)))
+    part('wing_near_rags', 'chest_geo', 'chest', 'feather', cat(
+        extrude2d([(-0.30, 0.46), (-0.40, 0.42), (-0.36, 0.10), (-0.33, 0.20), (-0.30, 0.05), (-0.26, 0.30)], -0.12, 0.015),
+        extrude2d([(-0.50, 0.38), (-0.58, 0.32), (-0.56, 0.02), (-0.52, 0.14), (-0.48, -0.06), (-0.46, 0.24)], -0.13, 0.015)), smooth=False)
+    # head: a smooth mask without a face, one red tear-slit, the halo broken behind it
     H = 'head_geo'
-    part('neck_m', H, 'head', 'cloth', tube((0, 0, -0.10), (0, 0, 0.0), 0.05, 0.05))
-    part('helm', H, 'head', 'helmet', ellipsoid((0.01, 0, 0.05), (0.10, 0.095, 0.10)))
-    part('helm_ridge', H, 'head', 'gunmetal', box((0.0, 0, 0.14), (0.20, 0.03, 0.04)), bevel=0.01)
-    part('visor', H, 'head', 'eye', shell((0.01, 0), -55, 55, [(0.045, 0.102, 0.097), (0.07, 0.102, 0.097)], 10))
-    # the shield rides on the near forearm, standing in FRONT (+X) of the body
+    part('neck_m', H, 'head', 'gunmetal', tube((0, 0, -0.10), (0, 0, 0.0), 0.05, 0.05))
+    part('hood', H, 'head', 'helmet', ellipsoid((-0.02, 0, 0.06), (0.11, 0.105, 0.12)))
+    part('mask', H, 'head', 'pale', ellipsoid((0.04, 0, 0.05), (0.075, 0.08, 0.10)))
+    part('visor', H, 'head', 'eye', cat(box((0.112, -0.022, 0.06), (0.012, 0.016, 0.012)), box((0.112, 0.022, 0.06), (0.012, 0.016, 0.012))))
+    part('tear', H, 'head', 'red', box((0.11, -0.022, 0.02), (0.01, 0.008, 0.06)))
+    part('halo', H, 'head', 'talisman', _ring(-0.06, 0.13, 0.15, 0.175, 14, skip=(3, 4, 10), y0=0.02, t=0.014), smooth=False)
+    # the shield: a weathered grave slab on the near forearm, standing in FRONT (+X) of the body
     kit.joint('shield', 'wr_R', (0.0, 0, 0.0))
     kit.WEAPONS.append(('shield', 'R', 'sa'))
     W, Hh, T = 0.50, 1.05, 0.07
@@ -40,15 +100,19 @@ def build():
     def spart(name, f, j, mat, geo, **kw):
         v, fc, cl = geo
         return kit.part(name, f, j, mat, ([YAW @ x for x in v], fc, cl), **kw)
-    X, Z = 0.10, -0.12  # slab centre: forward of the grip, hanging so it covers knees to brow
-    F = X + T / 2 + 0.008  # front face
-    spart('shield_slab', 'shield', 'shield', 'gunmetal', box((X, 0, Z), (T, W, Hh)), bevel=0.02)
-    spart('shield_ribs', 'shield', 'shield', 'helmet', cat(box((F, 0, Z + 0.33), (0.02, W - 0.06, 0.05)),
-                                                         box((F, 0, Z - 0.30), (0.02, W - 0.06, 0.05))))
-    spart('shield_slit', 'shield', 'shield', 'helmet', box((F, 0, Z + 0.20), (0.02, W * 0.6, 0.05)))
+    X, Z = 0.10, -0.12
+    F = X + T / 2 + 0.008
+    spart('shield_slab', 'shield', 'shield', 'ash', cat(box((X, 0, Z), (T, W, Hh)), box((X, 0, Z + Hh / 2 + 0.05), (T, W * 0.7, 0.12))), bevel=0.02)
+    spart('shield_bands', 'shield', 'shield', 'helmet', cat(box((F, 0, Z + 0.36), (0.02, W - 0.04, 0.05)),
+                                                          box((F, 0, Z - 0.38), (0.02, W - 0.04, 0.05))))
+    spart('shield_cross', 'shield', 'shield', 'bone', cat(box((F + 0.004, 0, Z + 0.02), (0.02, 0.06, Hh * 0.55)),
+                                                        box((F + 0.004, -0.10, Z + 0.16), (0.02, 0.18, 0.05), (20, 0, 0)),
+                                                        box((F + 0.004, 0.10, Z + 0.16), (0.02, 0.18, 0.05), (-20, 0, 0))))
     rim = [box((F, -W / 2 + 0.012, Z), (0.016, 0.024, Hh)), box((F, W / 2 - 0.012, Z), (0.016, 0.024, Hh)),
-           box((F, 0, Z + Hh / 2 - 0.012), (0.016, W, 0.024)), box((F, 0, Z - Hh / 2 + 0.012), (0.016, W, 0.024))]
-    spart('shield_rim', 'shield', 'shield', 'strip', cat(*rim))
+           box((F, 0, Z - Hh / 2 + 0.012), (0.016, W, 0.024))]
+    spart('shield_rim', 'shield', 'shield', 'gunmetal', cat(*rim))
+    spart('shield_boss', 'shield', 'shield', 'bone', cat(ellipsoid((F + 0.01, 0, Z + 0.10), (0.035, 0.07, 0.075)),
+                                                       box((F + 0.035, -0.025, Z + 0.11), (0.02, 0.025, 0.02)), box((F + 0.035, 0.025, Z + 0.11), (0.02, 0.025, 0.02))))
     spart('shield_flare', 'shield', 'shield', 'glow', box((F + 0.012, 0, Z), (0.01, W - 0.05, Hh - 0.05)), group='flare')
     return rp
 

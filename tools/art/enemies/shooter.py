@@ -1,5 +1,5 @@
-"""Shooter: corporate rifleman (body 0.9 x 1.5) with a long-barrelled rail rifle. Tall narrow silhouette,
-olive long coat, gunmetal helmet with a single amber monocle, rifle longer than the body is wide.
+"""Shooter: the watcher (body 0.9 x 1.5), a gaunt faceless seraph in bleached grave-robes: a crown of red eyes and a
+halo, two pairs of small wings with red eyes in the feathers, a crossbow of bone.
 
 States: idle, walk, aim (windup: barrel rails glow), fire (muzzle flash + recoil), hurt, death.
 Visibility groups: charge (barrel glow), flash.
@@ -11,36 +11,94 @@ import kit  # noqa: E402
 from kit import part, cat, box, tube, ellipsoid, ecyl, shell, lathe, extrude2d, S, C, TAU  # noqa: E402
 
 
+def _ring(cx, cz, r0, r1, n, skip=(), y0=0.0, t=0.012, a_off=0.0, fill=0.8):
+    """Flat ring in the XZ plane (faces the camera) built from n arc segments; indices in skip are missing."""
+    import math
+    seg = []
+    for j in range(n):
+        if j in skip:
+            continue
+        a0 = a_off + TAU * j / n
+        pts = []
+        for t_ in (0, 1):
+            a = a0 + t_ * TAU / n * fill
+            pts.append((cx + r1 * math.cos(a), cz + r1 * math.sin(a)))
+        for t_ in (1, 0):
+            a = a0 + t_ * TAU / n * fill
+            pts.append((cx + r0 * math.cos(a), cz + r0 * math.sin(a)))
+        seg.append(extrude2d(pts, y0, t))
+    return cat(*seg)
+
+
+def _wing(root, span, drop, y0, t=0.02, feathers=6, ragged=0.0):
+    """Folded wing seen from the side (XZ plane): a leading edge up and back from root, feathers hanging down."""
+    rx, rz = root
+    elbow = (rx - span * 0.35, rz + drop * 0.9)
+    tip = (rx - span, rz + drop * 0.55)
+    pts = [(rx, rz), elbow, tip]
+    for k in range(feathers + 1):
+        u = k / feathers
+        x = tip[0] + (rx - 0.02 - tip[0]) * u
+        z = tip[1] - drop * (0.55 + 0.9 * (1 - abs(u - 0.35))) - (ragged * (k % 2))
+        pts.append((x, z))
+        if k < feathers:
+            pts.append((x + (rx - tip[0]) / feathers * 0.5, z + drop * 0.35))
+    pts.append((rx, rz - drop * 0.25))
+    return extrude2d(pts, y0, t)
+
+
+def _claws(side, n=3, length=0.09, r=0.012, spread=0.022):
+    w = 'wr_' + side
+    return [tube((0.02, (k - (n - 1) / 2) * spread, -0.06), (0.06, (k - (n - 1) / 2) * spread * 1.3, -0.06 - length), r, 0.002, 6)
+            for k in range(n)]
+
+
 def build():
     rp = kit.humanoid(thigh=0.34, shin=0.33, ankle=0.08, hip_w=0.08, spine=0.11, chest=0.17, neck=0.18, head=0.06,
                       sh_w=0.16, sh_z=0.13, upper=0.24, fore=0.22)
     kit.set_rig(rp)
     kit.weapon('rifle', 'R', 'wp')
-    kit.legs(thigh_mat='olive', shin_mat='cloth', r=(0.068, 0.052, 0.048, 0.038), boot=(0.17, 0.08, 0.07), shin_guard='gunmetal')
-    kit.arms({'R': ('olive', 'olive'), 'L': ('olive', 'olive')}, r=(0.044, 0.038, 0.04, 0.034), hand=(0.06, 0.05, 0.07))
-    part('hips', 'pelvis_geo', 'pelvis', 'olive', ellipsoid((0, 0, -0.02), (0.11, 0.12, 0.09)))
-    part('coat_skirt', 'pelvis_geo', 'pelvis', 'olive', shell((0, 0), -150, 150, [(0.05, 0.12, 0.13), (-0.30, 0.17, 0.18)], 14))
-    part('belly', 'spine_geo', 'spine', 'cloth', ellipsoid((0.0, 0, 0.06), (0.10, 0.12, 0.10)))
-    part('vest', 'chest_geo', 'chest', 'gunmetal', ellipsoid((0.02, 0, 0.04), (0.13, 0.155, 0.15)))
-    part('pack', 'chest_geo', 'chest', 'helmet', box((-0.15, 0, 0.04), (0.08, 0.2, 0.2)), bevel=0.015)
-    part('pack_strip', 'chest_geo', 'chest', 'strip', box((-0.19, -0.06, 0.04), (0.012, 0.03, 0.12)))
+    # the watcher: a gaunt seraph in bleached grave-robes, no face, a ring of red eyes for a crown, eyed wings
+    kit.legs(thigh_mat='shroud', shin_mat='bone', boot_mat='bone', r=(0.05, 0.04, 0.034, 0.026), boot=(0.13, 0.05, 0.045))
+    kit.arms({'R': ('pale', 'bone'), 'L': ('pale', 'bone')}, r=(0.036, 0.03, 0.03, 0.024), hand=(0.05, 0.045, 0.07), hand_mat='bone')
+    for s in 'RL':
+        part('claws_' + s, 'wr_' + s, 'wr_' + s, 'bone', cat(*_claws(s, length=0.08, r=0.009)))
+    part('hips', 'pelvis_geo', 'pelvis', 'pale', ellipsoid((0, 0, -0.02), (0.10, 0.11, 0.08)))
+    part('robe_skirt', 'pelvis_geo', 'pelvis', 'pale', shell((0, 0), -160, 160, [(0.05, 0.11, 0.12), (-0.40, 0.19, 0.20)], 16,
+         jag=[0.0, -0.06, 0.0, -0.08, 0.02, -0.04, 0.0, -0.08, 0.0, -0.05, 0.02, -0.07, 0.0, -0.06, 0.0, -0.08, 0.0]))
+    part('belly', 'spine_geo', 'spine', 'pale', ellipsoid((0.0, 0, 0.06), (0.09, 0.11, 0.10)))
+    part('torso', 'chest_geo', 'chest', 'pale', ellipsoid((0.02, 0, 0.04), (0.12, 0.145, 0.15)))
+    part('sash', 'chest_geo', 'chest', 'olive', box((0.08, 0, 0.0), (0.03, 0.05, 0.34), (0, 0, 0), ), bevel=0.004)
+    # two pairs of small wings, each feather row with an open red eye
+    part('wings_far', 'chest_geo', 'chest', 'plume', cat(_wing((-0.12, 0.18), 0.42, 0.26, 0.10, feathers=5),
+                                                         _wing((-0.12, 0.0), 0.32, 0.18, 0.12, feathers=4)), smooth=False)
+    part('wings_near', 'chest_geo', 'chest', 'plume', cat(_wing((-0.12, 0.20), 0.36, 0.22, -0.10, feathers=5),
+                                                          _wing((-0.12, 0.02), 0.28, 0.16, -0.12, feathers=4)), smooth=False)
+    eyes = [(-0.30, 0.14), (-0.40, 0.12), (-0.22, 0.04), (-0.32, -0.04)]
+    part('wing_eyes', 'chest_geo', 'chest', 'red', cat(*[ellipsoid((x, -0.115, z), (0.018, 0.012, 0.012)) for x, z in eyes]))
     H = 'head_geo'
-    part('neck_m', H, 'head', 'cloth', tube((0, 0, -0.10), (0, 0, 0.0), 0.04, 0.04))
-    part('helm', H, 'head', 'gunmetal', ellipsoid((0.0, 0, 0.05), (0.09, 0.085, 0.09)))
-    part('helm_brim', H, 'head', 'helmet', box((0.06, 0, 0.09), (0.09, 0.17, 0.02), (0, -8, 0)))
-    part('face', H, 'head', 'helmet', box((0.06, 0, 0.02), (0.07, 0.13, 0.08)), bevel=0.01)
-    part('monocle', H, 'head', 'eye', tube((0.08, -0.03, 0.045), (0.12, -0.03, 0.045), 0.024, 0.024, 10))
-    # rail rifle along +X of the rifle joint (held at the grip)
-    part('stock', 'rifle', 'rifle', 'helmet', box((-0.16, 0, -0.02), (0.18, 0.04, 0.07)), bevel=0.01)
-    part('receiver', 'rifle', 'rifle', 'gunmetal', box((0.06, 0, 0.01), (0.30, 0.05, 0.08)), bevel=0.01)
-    part('grip', 'rifle', 'rifle', 'helmet', box((0.0, 0, -0.05), (0.04, 0.035, 0.08), (0, -15, 0)))
-    part('scope', 'rifle', 'rifle', 'cyber', tube((0.0, 0, 0.07), (0.13, 0, 0.07), 0.018, 0.018, 8))
-    part('rails', 'rifle', 'rifle', 'cyber', cat(box((0.45, 0, 0.025), (0.50, 0.03, 0.018)),
-                                                box((0.45, 0, -0.025), (0.50, 0.03, 0.018))))
-    part('rail_strip', 'rifle', 'rifle', 'strip', box((0.30, -0.02, 0.0), (0.16, 0.01, 0.012)))
-    part('charge', 'rifle', 'rifle', 'glow', box((0.46, 0, 0.0), (0.48, 0.035, 0.035)), group='charge')
-    part('flash', 'rifle', 'rifle', 'glow', extrude2d([(0.70, 0.0), (0.78, 0.05), (0.92, 0.0), (0.78, -0.05)], 0, 0.02), group='flash')
-    part('flash_core', 'rifle', 'rifle', 'spark', extrude2d([(0.70, 0.0), (0.76, 0.022), (0.84, 0.0), (0.76, -0.022)], -0.02, 0.01), group='flash')
+    part('neck_m', H, 'head', 'pale', tube((0, 0, -0.12), (0, 0, 0.0), 0.03, 0.03))
+    part('veil', H, 'head', 'pale', shell((0, 0), -170, 170, [(0.14, 0.07, 0.075), (-0.10, 0.11, 0.115)], 14,
+         jag=[0.0, -0.03, 0.0, -0.04, 0.0, -0.02, 0.0, -0.04, 0.0, -0.03, 0.0, -0.04, 0.0, -0.03, 0.0]))
+    part('face', H, 'head', 'bone', ellipsoid((0.02, 0, 0.05), (0.075, 0.07, 0.10)))
+    part('monocle', H, 'head', 'eye', ellipsoid((0.09, 0, 0.06), (0.012, 0.03, 0.04)))
+    part('eye_crown', H, 'head', 'red', cat(*[ellipsoid((0.02 + 0.07 * c, 0.07 * s_, 0.15), (0.014, 0.014, 0.014))
+                                              for c, s_ in ((1, 0), (0.7, -0.7), (0.7, 0.7), (0.1, -1), (0.1, 1))]))
+    part('halo', H, 'head', 'talisman', _ring(-0.03, 0.15, 0.12, 0.14, 16, y0=0.02, t=0.012), smooth=False)
+    # crossbow of bone and gold
+    part('stock', 'rifle', 'rifle', 'bone', box((-0.14, 0, -0.02), (0.20, 0.04, 0.06)), bevel=0.01)
+    part('receiver', 'rifle', 'rifle', 'pinion', box((0.12, 0, 0.01), (0.40, 0.045, 0.05)), bevel=0.01)
+    part('grip', 'rifle', 'rifle', 'bone', box((0.0, 0, -0.05), (0.04, 0.035, 0.08), (0, -15, 0)))
+    part('trigger', 'rifle', 'rifle', 'gunmetal', box((0.04, 0, -0.03), (0.06, 0.012, 0.012), (0, 25, 0)))
+    part('prod', 'rifle', 'rifle', 'bone', cat(box((0.30, -0.10, 0.04), (0.04, 0.22, 0.03), (20, 0, 18)),
+                                              box((0.30, 0.10, 0.04), (0.04, 0.22, 0.03), (-20, 0, 18))))
+    part('string', 'rifle', 'rifle', 'cloth', cat(tube((0.32, -0.21, 0.08), (0.10, 0, 0.04), 0.005, 0.005, 4),
+                                                 tube((0.32, 0.21, 0.08), (0.10, 0, 0.04), 0.005, 0.005, 4)))
+    part('bolt', 'rifle', 'rifle', 'gunmetal', tube((0.10, 0, 0.045), (0.40, 0, 0.045), 0.008, 0.008, 6))
+    part('bolt_head', 'rifle', 'rifle', 'steel', tube((0.40, 0, 0.045), (0.46, 0, 0.045), 0.016, 0.0, 6))
+    part('charge', 'rifle', 'rifle', 'glow', tube((0.38, 0, 0.045), (0.48, 0, 0.045), 0.026, 0.004, 8), group='charge')
+    part('flash', 'rifle', 'rifle', 'glow', extrude2d([(0.50, 0.0), (0.58, 0.04), (0.70, 0.0), (0.58, -0.04)], 0, 0.02), group='flash')
+    part('flash_core', 'rifle', 'rifle', 'spark', extrude2d([(0.50, 0.0), (0.56, 0.018), (0.63, 0.0), (0.56, -0.018)], -0.02, 0.01), group='flash')
     return rp
 
 

@@ -1,5 +1,5 @@
-"""Grunt: ashigaru-style cyber foot soldier (body 1.0 x 1.3). Jingasa conical helmet with an amber eye
-slit, olive-drab tunic under a gunmetal do, short yari held forward.
+"""Grunt: hollow thrall (body 1.0 x 1.3), a dead pikeman risen as a horned ghoul: grey flesh over bone, open ribs
+with a red ember heart, a bare spine with bone spikes, a long horned skull with red sockets, a serrated bone spear.
 
 Run:  blender -b --factory-startup -P grunt.py -- --out grunt.blend   (see tools/art/common/make_char.sh)
 """
@@ -9,40 +9,96 @@ import kit  # noqa: E402
 from kit import part, cat, box, tube, ellipsoid, ecyl, shell, lathe, extrude2d, S, C, TAU  # noqa: E402
 
 
+def _ring(cx, cz, r0, r1, n, skip=(), y0=0.0, t=0.012, a_off=0.0, fill=0.8):
+    """Flat ring in the XZ plane (faces the camera) built from n arc segments; indices in skip are missing."""
+    import math
+    seg = []
+    for j in range(n):
+        if j in skip:
+            continue
+        a0 = a_off + TAU * j / n
+        pts = []
+        for t_ in (0, 1):
+            a = a0 + t_ * TAU / n * fill
+            pts.append((cx + r1 * math.cos(a), cz + r1 * math.sin(a)))
+        for t_ in (1, 0):
+            a = a0 + t_ * TAU / n * fill
+            pts.append((cx + r0 * math.cos(a), cz + r0 * math.sin(a)))
+        seg.append(extrude2d(pts, y0, t))
+    return cat(*seg)
+
+
+def _wing(root, span, drop, y0, t=0.02, feathers=6, ragged=0.0):
+    """Folded wing seen from the side (XZ plane): a leading edge up and back from root, feathers hanging down."""
+    rx, rz = root
+    elbow = (rx - span * 0.35, rz + drop * 0.9)
+    tip = (rx - span, rz + drop * 0.55)
+    pts = [(rx, rz), elbow, tip]
+    for k in range(feathers + 1):
+        u = k / feathers
+        x = tip[0] + (rx - 0.02 - tip[0]) * u
+        z = tip[1] - drop * (0.55 + 0.9 * (1 - abs(u - 0.35))) - (ragged * (k % 2))
+        pts.append((x, z))
+        if k < feathers:
+            pts.append((x + (rx - tip[0]) / feathers * 0.5, z + drop * 0.35))
+    pts.append((rx, rz - drop * 0.25))
+    return extrude2d(pts, y0, t)
+
+
+def _claws(side, n=3, length=0.09, r=0.012, spread=0.022):
+    w = 'wr_' + side
+    return [tube((0.02, (k - (n - 1) / 2) * spread, -0.06), (0.06, (k - (n - 1) / 2) * spread * 1.3, -0.06 - length), r, 0.002, 6)
+            for k in range(n)]
+
+
 def build():
     rp = kit.humanoid(thigh=0.28, shin=0.27, ankle=0.07, hip_w=0.085, spine=0.10, chest=0.15, neck=0.15, head=0.06,
                       sh_w=0.17, sh_z=0.12, upper=0.22, fore=0.20)
     kit.set_rig(rp)
     kit.weapon('spear', 'R', 'wp')
-    kit.legs(thigh_mat='olive', shin_mat='cloth', r=(0.075, 0.058, 0.052, 0.04), boot=(0.17, 0.085, 0.07),
-             shin_guard='gunmetal')
-    kit.arms({'R': ('olive', 'cloth'), 'L': ('olive', 'cloth')}, r=(0.048, 0.04, 0.043, 0.036), hand=(0.065, 0.055, 0.07))
-    # torso
-    part('hips', 'pelvis_geo', 'pelvis', 'olive', ellipsoid((0, 0, -0.02), (0.12, 0.14, 0.09)))
-    part('kusazuri', 'pelvis_geo', 'pelvis', 'gunmetal', cat(
-        shell((0, 0), -100, 100, [(0.02, 0.135, 0.15), (-0.17, 0.165, 0.18)], 12)))
-    part('belly', 'spine_geo', 'spine', 'olive', ellipsoid((0.0, 0, 0.06), (0.11, 0.13, 0.11)))
-    part('do', 'chest_geo', 'chest', 'gunmetal', ellipsoid((0.025, 0, 0.04), (0.155, 0.18, 0.16)), bevel=0.0)
-    part('do_band', 'chest_geo', 'chest', 'helmet', ecyl((0.02, 0), -0.06, -0.035, 0.15, 0.172, 20))
-    part('strip_do', 'chest_geo', 'chest', 'strip', box((0.165, -0.04, 0.03), (0.012, 0.03, 0.06)))
-    for s, sy in (('R', -1), ('L', 1)):
-        part('sode_' + s, 'sh_' + s, 'sh_' + s, 'gunmetal', cat(
-            box((-0.01, sy * 0.06, 0.0), (0.16, 0.03, 0.09), (sy * 10, 0, 0)),
-            box((-0.006, sy * 0.07, -0.06), (0.15, 0.025, 0.06), (sy * 16, 0, 0))), bevel=0.006)
-    # head: hooded face plate + jingasa
+    # the hollow thrall: a dead soldier risen as a horned ghoul, grey flesh over bone, a rag of its old tabard
+    kit.legs(thigh_mat='pale', shin_mat='bone', boot_mat='ash', r=(0.06, 0.042, 0.036, 0.026), boot=(0.15, 0.06, 0.05))
+    kit.arms({'R': ('pale', 'bone'), 'L': ('pale', 'bone')}, r=(0.04, 0.03, 0.032, 0.024), hand=(0.05, 0.045, 0.06), hand_mat='pale')
+    for s in 'RL':
+        part('claws_' + s, 'wr_' + s, 'wr_' + s, 'bone', cat(*_claws(s, length=0.07)))
+    part('hips', 'pelvis_geo', 'pelvis', 'bone', ellipsoid((0, 0, -0.02), (0.09, 0.12, 0.07)))
+    part('rag', 'pelvis_geo', 'pelvis', 'olive', shell((0, 0), -110, 110, [(0.01, 0.12, 0.13), (-0.24, 0.15, 0.16)], 12,
+         jag=[0.0, -0.06, 0.02, -0.08, 0.0, -0.03, 0.03, -0.07, 0.0, -0.05, 0.02, -0.06, 0.0]))
+    # wasted torso: spine bare down the back, an open ribcage with a dark cavity and a red ember of a heart
+    part('belly', 'spine_geo', 'spine', 'pale', ellipsoid((-0.01, 0, 0.06), (0.075, 0.10, 0.09)))
+    part('cavity', 'chest_geo', 'chest', 'helmet', ellipsoid((0.0, 0, 0.04), (0.12, 0.15, 0.14)))
+    part('heart', 'chest_geo', 'chest', 'red', ellipsoid((0.07, 0, 0.03), (0.035, 0.04, 0.04)))
+    part('ribs', 'chest_geo', 'chest', 'bone', cat(*[shell((0, 0), -80, 80, [(z, 0.135 - 0.02 * abs(z - 0.04) * 6, 0.16), (z + 0.018, 0.14 - 0.02 * abs(z - 0.04) * 6, 0.165)], 10)
+                                                  for z in (-0.06, -0.02, 0.02, 0.06, 0.10)]))
+    part('sternum', 'chest_geo', 'chest', 'bone', box((0.14, 0, 0.03), (0.02, 0.03, 0.20)))
+    part('shoulders', 'chest_geo', 'chest', 'pale', ellipsoid((-0.02, 0, 0.12), (0.12, 0.19, 0.06)))
+    verts = [ellipsoid((-0.13 + 0.01 * k, 0, -0.10 + 0.06 * k), (0.025, 0.03, 0.022)) for k in range(5)]
+    part('vertebrae', 'chest_geo', 'chest', 'bone', cat(*verts))
+    part('back_spikes', 'chest_geo', 'chest', 'bone', cat(
+        tube((-0.12, 0, 0.14), (-0.24, 0, 0.26), 0.022, 0.002, 6),
+        tube((-0.14, 0, 0.06), (-0.27, 0, 0.13), 0.020, 0.002, 6),
+        tube((-0.14, 0, -0.03), (-0.25, 0, 0.01), 0.016, 0.002, 6)))
+    part('pauldron_L', 'sh_L', 'sh_L', 'gunmetal', ellipsoid((0.0, 0.03, 0.0), (0.08, 0.07, 0.06)), bevel=0.004)
+    # head: a long horned skull, jaw hanging open on its teeth, red points deep in the sockets
     H = 'head_geo'
-    part('neck_m', H, 'head', 'cloth', tube((0, 0, -0.10), (0, 0, 0.0), 0.045, 0.045))
-    part('face', H, 'head', 'helmet', ellipsoid((0.01, 0, 0.04), (0.085, 0.08, 0.09)))
-    part('eye', H, 'head', 'eye', shell((0.01, 0), -60, 60, [(0.045, 0.087, 0.082), (0.062, 0.087, 0.082)], 10))
-    part('jingasa', H, 'head', 'gunmetal', lathe((0.0, 0), [(0.075, 0.27), (0.085, 0.27), (0.20, 0.03), (0.215, 0.0)], 24))
-    part('jingasa_rim', H, 'head', 'helmet', ecyl((0.0, 0), 0.068, 0.082, 0.275, 0.275, 24))
-    part('jingasa_strip', H, 'head', 'strip', lathe((0.0, 0), [(0.145, 0.105), (0.155, 0.09)], 24))
-    # yari along +X of the spear joint
-    part('shaft', 'spear', 'spear', 'helmet', tube((-0.26, 0, 0), (0.47, 0, 0), 0.016, 0.016, 8))
-    part('collar', 'spear', 'spear', 'gunmetal', tube((0.44, 0, 0), (0.50, 0, 0), 0.026, 0.022, 10))
-    part('collar_strip', 'spear', 'spear', 'strip', tube((0.465, 0, 0), (0.48, 0, 0), 0.028, 0.028, 10))
-    part('spearhead', 'spear', 'spear', 'steel', extrude2d([(0.50, -0.03), (0.58, -0.026), (0.68, 0.0), (0.58, 0.026), (0.50, 0.03)], 0, 0.014), smooth=False)
-    # thrust glint: R-channel edge on the blade, shown on the lunge frames of 'attack' only
+    part('neck_m', H, 'head', 'bone', cat(*[ellipsoid((0, 0, -0.09 + 0.03 * k), (0.022, 0.024, 0.016)) for k in range(4)]))
+    part('skull', H, 'head', 'bone', cat(ellipsoid((0.0, 0, 0.05), (0.08, 0.07, 0.075)),
+                                         ellipsoid((0.07, 0, 0.02), (0.07, 0.045, 0.04), (0, 10, 0))))
+    part('brow', H, 'head', 'pale', box((0.07, 0, 0.065), (0.05, 0.10, 0.025), (0, -15, 0)))
+    part('jaw', H, 'head', 'bone', box((0.07, 0, -0.045), (0.11, 0.06, 0.025), (0, 22, 0)), bevel=0.006)
+    part('teeth', H, 'head', 'pale', cat(*[box((0.06 + 0.022 * k, 0, -0.012), (0.008, 0.07, 0.022)) for k in range(4)]))
+    part('eye', H, 'head', 'red', cat(box((0.085, -0.03, 0.05), (0.02, 0.022, 0.02)), box((0.085, 0.03, 0.05), (0.02, 0.022, 0.02))))
+    horns = []
+    for sy in (-1, 1):
+        horns += [tube((0.0, sy * 0.05, 0.10), (-0.07, sy * 0.08, 0.18), 0.026, 0.018, 8),
+                  tube((-0.07, sy * 0.08, 0.18), (-0.16, sy * 0.08, 0.20), 0.018, 0.010, 8),
+                  tube((-0.16, sy * 0.08, 0.20), (-0.20, sy * 0.07, 0.15), 0.010, 0.001, 8)]
+    part('horns', H, 'head', 'beak', cat(*horns))
+    # bone spear: a dark ash shaft lashed to a long serrated thighbone blade
+    part('shaft', 'spear', 'spear', 'pinion', tube((-0.26, 0, 0), (0.47, 0, 0), 0.016, 0.016, 8))
+    part('collar', 'spear', 'spear', 'olive', tube((0.42, 0, 0), (0.50, 0, 0), 0.024, 0.022, 10))
+    part('spearhead', 'spear', 'spear', 'bone', extrude2d([(0.48, -0.03), (0.54, -0.04), (0.57, -0.022), (0.61, -0.036), (0.64, -0.016),
+                                                          (0.72, 0.0), (0.62, 0.03), (0.55, 0.034), (0.48, 0.03)], 0, 0.016), smooth=False)
     part('glint', 'spear', 'spear', 'glow', extrude2d([(0.52, -0.012), (0.60, -0.010), (0.70, 0.0), (0.60, 0.010), (0.52, 0.012)], -0.012, 0.006), smooth=False, group='glint')
     return rp
 
@@ -135,7 +191,7 @@ ANIMS = [
 
 META = dict(cell_w=3.0, cell_h=2.0, pad_bottom=0.25,
             pivot_note='feet centre = bottom-centre of the 1.0 x 1.3 collision body; sprites face right',
-            emissive_encoding='R = attack glow: spear-blade glint (attack frames 2-4), G = jingasa eye slit, B = amber light strips (do, hat band, spear collar); A = 255 where any mask is set')
+            emissive_encoding='R = attack glow: pike-blade glint (attack frames 2-4), G = red points in the skull sockets, B = unused (no light strips); A = 255 where any mask is set')
 
 if __name__ == '__main__':
     a = kit.args()

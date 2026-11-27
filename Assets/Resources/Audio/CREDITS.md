@@ -16,6 +16,7 @@ All audio in `Assets/Resources/Audio/` was chosen for Redline from freely licens
 "Night Vigil" Kevin MacLeod (incompetech.com)  
 "Mountain Emperor" Kevin MacLeod (incompetech.com)  
 "Final Battle of the Dark Wizards" Kevin MacLeod (incompetech.com)  
+"Darkest Child" Kevin MacLeod (incompetech.com)  
 Licensed under Creative Commons: By Attribution 4.0 License  
 http://creativecommons.org/licenses/by/4.0/
 
@@ -36,6 +37,7 @@ Source: https://incompetech.com/music/royalty-free/music.html
 | game_over.ogg | Death of Kings | Game over: sombre deep brass remembrance (2:24) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 2:24 |
 | training_calm.ogg | Night Vigil | Training / upgrade screen: slow mystical choir, flute, cellos | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 4:48 |
 | boss_bill.mp3 | Final Battle of the Dark Wizards | Story boss fight (Big Tentacle Bill), from his intro to his death: choir, heavy percussion, horns, trumpets; dark, intense, epic. Kept as the downloaded MP3 (2026-11-25, https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500085) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 4:32 |
+| intro_darkest_child.mp3 | Darkest Child | Story intro cutscene and the Ronin's wake after it: dark, eerie piano and drones. Kept as the downloaded MP3 (2026-11-27, https://incompetech.com/music/royalty-free/mp3-royaltyfree/Darkest%20Child.mp3) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 3:58 |
 | bonus_taiko.ogg | Mountain Emperor | Optional: taiko drums + gamelan, boss/climax or loop03 alternative | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 3:20 |
 
 ## SFX and ambience (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)

@@ -130,6 +130,9 @@ namespace Redline.Game
             BuildToasts(cfg);
             BuildMarkers();
             BuildExtras();
+            BuildDeathCard();
+            BuildZoneTitle();
+            BuildChapterCard();
 
             _overTop = Mathf.Max(cfg.airMaxSpeed, cfg.maxSpeed) * cfg.orbSpeedMultiplier;
             _speedTexts = new string[Mathf.CeilToInt(_overTop * 1.25f * 2f) + 1];
@@ -525,7 +528,7 @@ namespace Redline.Game
             _bannerBox.style.display = DisplayStyle.None;
             _relayout.Add(() =>
             {
-                _bannerBox.style.top = Length.Percent(36f);
+                _bannerBox.style.top = Length.Percent(_deathHeld ? 55f : 36f);
                 _subBanner.style.marginTop = 4f * _texel;
                 _prompt.style.marginTop = 4f * _texel;
             });
@@ -678,6 +681,9 @@ namespace Redline.Game
             _shownTraining = training;
             UpdateMarkers(sim, k);
             UpdateCallout(dt);
+            UpdateDeathCard(dt);
+            UpdateChapterCard(dt);
+            UpdateZoneTitle(dt);
         }
 
         private bool _zonesInit;
@@ -926,7 +932,8 @@ namespace Redline.Game
                         bool record = sc > 0 && sc > _game.HighScore;
                         run += "\nSCORE " +FormatScore(sc) + (record ? " - NEW HIGHSCORE!" : " - BEST " + FormatScore(_game.HighScore));
                     }
-                    SetBanner("RUN ENDED", run, "[" + ControlLabels.Get(GameAction.Restart) + "] / [SELECT] UPGRADES");
+                    ShowDeathCard(hold: true);   // the death line is the headline; the run's numbers sit under it
+                    SetBanner("", run, "[" + ControlLabels.Get(GameAction.Restart) + "] / [SELECT] UPGRADES");
                     break;
                 case SimState.Victory when sim.StoryMode:
                     SetBanner("TO BE CONTINUED", "THE BOSS AWAITS", "");
@@ -948,6 +955,8 @@ namespace Redline.Game
 
         private void SetBanner(string title, string sub, string prompt)
         {
+            if (_shownState != SimState.GameOver && _deathHeld) HideDeathCard();
+            _bannerBox.style.top = Length.Percent(_deathHeld ? 55f : 36f);
             _banner.text = title;
             _subBanner.text = sub;
             _prompt.text = prompt;
@@ -957,6 +966,7 @@ namespace Redline.Game
 
         private void HideBanner()
         {
+            if (_deathHeld) HideDeathCard();
             _banner.text = ""; _subBanner.text = ""; _prompt.text = "";
             _bannerBox.style.display = DisplayStyle.None;
             _shownState = (SimState)(-1);
@@ -1196,6 +1206,243 @@ namespace Redline.Game
         }
 
         private Label _hint;
+
+        /// <summary>The line written across the screen when the player dies.</summary>
+        public const string DeathLine = "THE MOON SHINES NO MORE";
+        private const float DeathCardLife = 3f;
+        private VisualElement _deathBand;
+        private Label _deathLabel;
+        private float _deathAge = 99f;
+        private bool _deathHeld;
+
+        private void BuildDeathCard()
+        {
+            _deathBand = new VisualElement { pickingMode = PickingMode.Ignore };
+            _deathBand.style.position = Position.Absolute;
+            _deathBand.style.left = 0; _deathBand.style.right = 0;
+            _deathBand.style.top = Length.Percent(36f);
+            _deathBand.style.alignItems = Align.Center;
+            _deathBand.style.backgroundColor = new Color(0f, 0f, 0f, 0.62f);
+            _deathBand.style.display = DisplayStyle.None;
+            _deathLabel = Lbl(DeathLine, 22, UiTheme.BloodBright);
+            _deathLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _deathBand.Add(_deathLabel);
+            _pic.Add(_deathBand);
+            _relayout.Add(() =>
+            {
+                _deathBand.style.paddingTop = 6f * _texel;
+                _deathBand.style.paddingBottom = 6f * _texel;
+            });
+        }
+
+        /// <summary>
+        /// Writes <see cref="DeathLine"/> big across the screen on a dark band. <paramref name="hold"/>: stays until the
+        /// run restarts (endless game over); otherwise it fades after a few seconds (story: back at the checkpoint).
+        /// </summary>
+        public void ShowDeathCard(bool hold = false)
+        {
+            if (_deathBand == null) return;
+            _deathHeld = hold;
+            _deathAge = 0f;
+            _deathBand.style.display = DisplayStyle.Flex;
+            _deathBand.style.opacity = 1f;
+        }
+
+        private void HideDeathCard()
+        {
+            _deathHeld = false;
+            _deathAge = 99f;
+            if (_deathBand != null) _deathBand.style.display = DisplayStyle.None;
+        }
+
+        private void UpdateDeathCard(float dt)
+        {
+            if (_deathBand == null || _deathHeld || _deathAge >= DeathCardLife) return;
+            _deathAge += Mathf.Max(dt, 0f);
+            if (_deathAge >= DeathCardLife) { _deathBand.style.display = DisplayStyle.None; return; }
+            float fadeIn = UiTheme.ReducedMotion ? 1f : Mathf.Clamp01(_deathAge / 0.25f);
+            float fadeOut = _deathAge > DeathCardLife - 0.6f ? (DeathCardLife - _deathAge) / 0.6f : 1f;
+            _deathBand.style.opacity = Mathf.Min(fadeIn, fadeOut);
+        }
+
+        /// <summary>Seconds the zone title takes to fade in, stays, and fades out.</summary>
+        public const float ZoneTitleIn = 0.9f, ZoneTitleHold = 2.4f, ZoneTitleOut = 1.1f;
+        private VisualElement _zoneTitle, _zoneRuleTop, _zoneRuleBottom;
+        private Label _zoneName;
+        private float _zoneAge = 99f;
+
+        /// <summary>The text the zone title card shows now (empty when hidden).</summary>
+        public string ZoneTitleText => _zoneTitle != null && _zoneTitle.style.display == DisplayStyle.Flex ? _zoneName.text : "";
+
+        private void BuildZoneTitle()
+        {
+            _zoneTitle = new VisualElement { pickingMode = PickingMode.Ignore };
+            _zoneTitle.style.position = Position.Absolute;
+            _zoneTitle.style.left = 0; _zoneTitle.style.right = 0;
+            _zoneTitle.style.top = Length.Percent(17f);
+            _zoneTitle.style.alignItems = Align.Center;
+            _zoneTitle.style.display = DisplayStyle.None;
+            VisualElement Rule()
+            {
+                var r = new VisualElement { pickingMode = PickingMode.Ignore };
+                r.style.backgroundColor = UiTheme.Blood;
+                r.style.width = Length.Percent(34f);
+                return r;
+            }
+            _zoneRuleTop = Rule();
+            _zoneRuleBottom = Rule();
+            _zoneName = Lbl("", 16, UiTheme.Orange);
+            _zoneName.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _zoneTitle.Add(_zoneRuleTop);
+            _zoneTitle.Add(_zoneName);
+            _zoneTitle.Add(_zoneRuleBottom);
+            _pic.Add(_zoneTitle);
+            _relayout.Add(() =>
+            {
+                _zoneRuleTop.style.height = _texel;
+                _zoneRuleBottom.style.height = _texel;
+                _zoneName.style.marginTop = 4f * _texel;
+                _zoneName.style.marginBottom = 4f * _texel;
+            });
+        }
+
+        /// <summary>
+        /// Writes a zone's name across the upper screen between two thin blood-red rules (on entering the zone): it fades
+        /// in, holds, and fades out.
+        /// </summary>
+        public void ShowZoneTitle(string title)
+        {
+            if (_zoneTitle == null || string.IsNullOrEmpty(title)) return;
+            if (ChapterShowing) { _zonePending = title; return; }   // after the chapter card
+            _zonePending = null;
+            _zoneName.text = title;
+            _zoneAge = 0f;
+            _zoneTitle.style.display = DisplayStyle.Flex;
+            _zoneTitle.style.opacity = UiTheme.ReducedMotion ? 1f : 0f;
+        }
+
+        /// <summary>Hides the zone title at once (menus, restarts).</summary>
+        public void HideZoneTitle()
+        {
+            _zoneAge = 99f;
+            _zonePending = null;
+            if (_zoneTitle != null) _zoneTitle.style.display = DisplayStyle.None;
+        }
+
+        private void UpdateZoneTitle(float dt)
+        {
+            const float life = ZoneTitleIn + ZoneTitleHold + ZoneTitleOut;
+            if (_zoneTitle == null || _zoneAge >= life) return;
+            _zoneAge += Mathf.Max(dt, 0f);
+            if (_zoneAge >= life) { _zoneTitle.style.display = DisplayStyle.None; return; }
+            float fadeIn = UiTheme.ReducedMotion ? 1f : Mathf.Clamp01(_zoneAge / ZoneTitleIn);
+            float fadeOut = Mathf.Clamp01((life - _zoneAge) / ZoneTitleOut);
+            _zoneTitle.style.opacity = Mathf.Min(fadeIn, fadeOut);
+            // The rules draw outward from the middle as the name appears.
+            float grow = UiTheme.ReducedMotion ? 1f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_zoneAge / (ZoneTitleIn * 1.3f)));
+            _zoneRuleTop.style.width = Length.Percent(34f * grow);
+            _zoneRuleBottom.style.width = Length.Percent(34f * grow);
+        }
+
+        /// <summary>Chapter card timing (4 s in all): the white lines fade in on black, hold, then the black fades into the game.</summary>
+        public const float ChapterIn = 0.6f, ChapterHold = 2.7f, ChapterOut = 0.7f;
+        private VisualElement _chapterBand, _chapterLines, _curtain;
+
+        /// <summary>
+        /// Cutscene (the story intro): hides the corner widgets (HP, deaths, the tier meter) so only the picture, the
+        /// curtain and the cards show.
+        /// </summary>
+        public void SetCinematic(bool on)
+        {
+            // visibility, not display: ShowZones re-sets display every time the run state changes
+            var v = on ? Visibility.Hidden : Visibility.Visible;
+            if (_tl != null) _tl.style.visibility = v;
+            if (_tr != null) _tr.style.visibility = v;
+            if (_bl != null) _bl.style.visibility = v;
+        }
+
+        /// <summary>A full-screen black curtain over the picture (0 = gone, 1 = black), under the chapter card; cutscene fades.</summary>
+        public void SetCurtain(float alpha)
+        {
+            if (_curtain == null) return;
+            alpha = Mathf.Clamp01(alpha);
+            _curtain.style.display = alpha > 0.001f ? DisplayStyle.Flex : DisplayStyle.None;
+            _curtain.style.opacity = alpha;
+        }
+        private Label _chapterNumber, _chapterName;
+        private float _chapterAge = 99f;
+        private string _zonePending;
+
+        /// <summary>True while the chapter card is on screen (a zone title waits for it).</summary>
+        public bool ChapterShowing => _chapterAge < ChapterIn + ChapterHold + ChapterOut;
+
+        /// <summary>The chapter card's lines now ("CHAPTER 1 / HELL"; empty when hidden).</summary>
+        public string ChapterText => ChapterShowing ? _chapterNumber.text + " / " + _chapterName.text : "";
+
+        private void BuildChapterCard()
+        {
+            _curtain = new VisualElement { pickingMode = PickingMode.Ignore };
+            _curtain.style.position = Position.Absolute;
+            _curtain.style.left = 0; _curtain.style.right = 0; _curtain.style.top = 0; _curtain.style.bottom = 0;
+            _curtain.style.backgroundColor = Color.black;
+            _curtain.style.display = DisplayStyle.None;
+            _pic.Add(_curtain);
+            _chapterBand = new VisualElement { pickingMode = PickingMode.Ignore };
+            _chapterBand.style.position = Position.Absolute;
+            _chapterBand.style.left = 0; _chapterBand.style.right = 0;
+            _chapterBand.style.top = 0; _chapterBand.style.bottom = 0;
+            _chapterBand.style.alignItems = Align.Center;
+            _chapterBand.style.justifyContent = Justify.Center;
+            _chapterBand.style.backgroundColor = Color.black;
+            _chapterBand.style.display = DisplayStyle.None;
+            _chapterLines = new VisualElement { pickingMode = PickingMode.Ignore };
+            _chapterLines.style.alignItems = Align.Center;
+            _chapterNumber = Lbl("", 12, Color.white);
+            _chapterNumber.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _chapterName = Lbl("", 28, Color.white);
+            _chapterName.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _chapterLines.Add(_chapterNumber);
+            _chapterLines.Add(_chapterName);
+            _chapterBand.Add(_chapterLines);
+            _pic.Add(_chapterBand);
+            _relayout.Add(() => _chapterNumber.style.marginBottom = 4f * _texel);
+        }
+
+        /// <summary>
+        /// The chapter card (story start): a black screen with a white "CHAPTER 1" over a big white "HELL". The lines
+        /// fade in, hold, then the black fades into the game (4 s); a zone title asked for meanwhile follows it.
+        /// </summary>
+        public void ShowChapterCard(string number, string name)
+        {
+            if (_chapterBand == null) return;
+            _chapterNumber.text = number ?? "";
+            _chapterName.text = name ?? "";
+            _chapterAge = 0f;
+            _chapterBand.style.display = DisplayStyle.Flex;
+            _chapterBand.style.opacity = 1f;
+            _chapterLines.style.opacity = UiTheme.ReducedMotion ? 1f : 0f;
+            if (_zoneTitle != null && _zoneAge < ZoneTitleIn + ZoneTitleHold + ZoneTitleOut)
+            {
+                _zonePending = _zoneName.text;   // a zone title already up waits for the card
+                _zoneAge = 99f;
+                _zoneTitle.style.display = DisplayStyle.None;
+            }
+        }
+
+        private void UpdateChapterCard(float dt)
+        {
+            const float life = ChapterIn + ChapterHold + ChapterOut;
+            if (_chapterBand == null || _chapterAge >= life) return;
+            _chapterAge += Mathf.Max(dt, 0f);
+            if (_chapterAge >= life)
+            {
+                _chapterBand.style.display = DisplayStyle.None;
+                if (_zonePending != null) ShowZoneTitle(_zonePending);
+                return;
+            }
+            _chapterLines.style.opacity = UiTheme.ReducedMotion ? 1f : Mathf.Clamp01(_chapterAge / ChapterIn);
+            _chapterBand.style.opacity = Mathf.Clamp01((life - _chapterAge) / ChapterOut);
+        }
 
         /// <summary>A small steady prompt low in the picture (story: "Q  SWAP TO REAPER" at a checkpoint); empty hides it.</summary>
         public void SetHint(string text)

@@ -260,6 +260,10 @@ namespace Redline.Core
         public int attackOnHook = 1;
         /// <summary>Reaper: strikes on the hook (0: one hand holds the rope, the big scythe needs both).</summary>
         public int reaperAttackOnHook = 0;
+        /// <summary>1 = a strike ignores the shield enemy's raised shield (hits it from the front), 0 = blocked (see reaperAttackPiercesShield).</summary>
+        public int attackPiercesShield = 0;
+        /// <summary>Reaper: the scythe reaches over the shield and cuts the bearer from the front.</summary>
+        public int reaperAttackPiercesShield = 1;
         /// <summary>Reaper: max HP change from the base (-50: 50 of the base 100; max-HP upgrades and perks still add on top).</summary>
         public int reaperMaxHpDelta = -50;
 

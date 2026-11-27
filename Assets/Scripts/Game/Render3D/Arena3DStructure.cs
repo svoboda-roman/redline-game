@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Redline.Core;
 using UnityEngine;
@@ -34,9 +35,9 @@ namespace Redline.Game.Render3D
         /// 80s chrome spike field for every spike tile: 6-9 tall thin hexagonal cones per tile at random spots and
         /// heights between the play plane's front and back (z -1.4..2.4), each with a wider silver collar at the foot,
         /// a white chrome shaft and, on about a quarter, a blood-red tip. Flat shaded (low-poly read). Sub-meshes:
-        /// 0 collar, 1 shaft, 2 red tip.
+        /// 0 collar, 1 shaft, 2 red tip. <paramref name="keep"/> (optional) picks the spike tiles to include.
         /// </summary>
-        private Mesh ChromeSpikes()
+        private Mesh ChromeSpikes(Func<int, int, bool> keep = null)
         {
             var v = new List<Vector3>(); var n = new List<Vector3>();
             var tris = new[] { new List<int>(), new List<int>(), new List<int>() };
@@ -74,6 +75,7 @@ namespace Redline.Game.Render3D
             for (int x = 0; x < _map.Width; x++)
             {
                 if (_map.Get(x, y) != Tile.Spike) continue;
+                if (keep != null && !keep(x, y)) continue;
                 // Spikes grow out of what they sit on: the floor below (up), a wall to the left (right) or right
                 // (left), or a ceiling above (down). Free-floating spike tiles point up.
                 bool below = _map.IsSolid(x, y - 1), leftW = _map.IsSolid(x - 1, y), rightW = _map.IsSolid(x + 1, y), above = _map.IsSolid(x, y + 1);

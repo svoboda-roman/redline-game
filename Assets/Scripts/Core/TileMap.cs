@@ -22,7 +22,8 @@ namespace Redline.Core
     /// a level without ';wave' lines uses the config's waves;
     /// ';hint x0 x1 id' declares a tutorial hint zone over the cell columns x0..x1 inclusive
     /// (see <see cref="HintZone"/>); ';training' marks the training level (no waves and no victory,
-    /// see <see cref="RedlineSim"/> and <see cref="TrainingScript"/>). Other ';' lines are comments.
+    /// see <see cref="RedlineSim"/> and <see cref="TrainingScript"/>); ';zone' lines set the look zones
+    /// (see <see cref="ZoneMap"/>). Other ';' lines are comments.
     /// Cells above or below the grid are solid; left/right of it are solid unless the level wraps.
     /// </summary>
     public sealed class TileMap
@@ -62,6 +63,9 @@ namespace Redline.Core
         /// <summary>';story': a story-mode level (checkpoints, lever, gates, fire, bridge, lift, placed enemies); null otherwise.</summary>
         public StoryLayout Story { get; private set; }
 
+        /// <summary>The level's look zones from ';zone' lines (visual only; castle everywhere when there are none).</summary>
+        public ZoneMap Zones { get; private set; } = new ZoneMap();
+
         /// <summary>Changes a cell at run time (story gates opening, bridge cells crumbling and coming back).</summary>
         public void Set(int x, int y, Tile tile)
         {
@@ -99,6 +103,7 @@ namespace Redline.Core
             bool endless = false, randomSpawn = false, story = false;
             var waves = new List<WaveSpec>();
             var hintLines = new List<(string line, int number)>();
+            var zoneLines = new List<string>();
             int lineNumber = 0;
             foreach (var raw in text.Split('\n'))
             {
@@ -125,6 +130,7 @@ namespace Redline.Core
                     }
                     else if (directive == ";hint" || directive.StartsWith(";hint ") || directive.StartsWith(";hint\t"))
                         hintLines.Add((directive, lineNumber));
+                    else if (ZoneMap.IsZoneLine(directive)) zoneLines.Add(directive);
                     continue;
                 }
                 rows.Add(line);
@@ -204,6 +210,7 @@ namespace Redline.Core
                 Endless = endless,
                 RandomSpawn = randomSpawn,
                 Story = story ? layout : null,
+                Zones = ZoneMap.Parse(zoneLines),
             };
             {
                 // Standing spots on every map (';randomspawn' levels and the random-wave mode both spawn there).

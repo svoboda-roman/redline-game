@@ -184,6 +184,12 @@ namespace Redline.Game.Audio
         /// </summary>
         public const string BossKey = "Boss";
 
+        /// <summary>The story intro cutscene and the Ronin's wake after it ("Darkest Child", 3:58, 320 kbps MP3 as downloaded).</summary>
+        private static readonly MusicTrackDef IntroDarkest = new MusicTrackDef("Music/intro_darkest_child", 0f, 238.0f);
+
+        /// <summary>Music key of the story intro (RedlineGame.IntroPlaying): one dark track, no calm/intense crossfade.</summary>
+        public const string IntroKey = "Intro";
+
         /// <summary>CALM and INTENSE tracks of a level (unknown levels use Loop01's pair).</summary>
         public static void LevelPair(string level, out MusicTrackDef calm, out MusicTrackDef intense)
         {
@@ -193,6 +199,7 @@ namespace Redline.Game.Audio
                 case "Loop03": calm = Loop03Calm; intense = Loop03Intense; return;
                 case "Arena01": calm = Loop03Calm; intense = BonusTaiko; return;
                 case BossKey: calm = BossBill; intense = null; return;
+                case IntroKey: calm = IntroDarkest; intense = null; return;
                 default: calm = Loop01Calm; intense = Loop01Intense; return;
             }
         }

@@ -12,14 +12,14 @@
  "padding": 2,
  "rect_origin": "bottom-left (Unity sprite rect convention); pivot normalised within the rect",
  "pivot_note": "feet centre = bottom-centre of the 1.1 x 1.6 collision body; sprites face right, shield on the front (+X) side; turn yaws toward the camera over 4 frames (0..-135 deg), flip the sprite after its last frame",
- "bake_note": "3D-lit bake (tools/art/common/bake_char.py): unlit material albedo, area-filtered, hard alpha; no toon bands, rim or outline (same material language as the ronin)",
+ "bake_note": "3D-lit bake (tools/art/common/bake_char.py): unlit material albedo, area-filtered, hard alpha; no toon bands, rim or outline (same material language as the ronin); folded to albedo trim (no glow): strip",
  "textures": {
   "color": "shield_color.png",
   "normal": "shield_normal.png",
   "emissive": "shield_emissive.png"
  },
  "normal_encoding": "view-space normal: R=+X right, G=+Y up, B=toward camera; transparent texels (128,128,255,0)",
- "emissive_encoding": "R = attack glow: shield face flare (block frames 1-2 of 4), G = visor, B = amber shield rim strip; A = 255 where any mask is set",
+ "emissive_encoding": "R = attack glow: shield face flare (block frames 1-2 of 4), G = visor, B = amber shield rim strip; A = 255 where any mask is set; folded, no longer emissive: strip",
  "animations": [
   {
    "name": "idle",

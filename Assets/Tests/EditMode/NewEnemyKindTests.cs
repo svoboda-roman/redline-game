@@ -119,6 +119,21 @@ namespace Redline.Tests
         }
 
         [Test]
+        public void Shield_ReaperStrikeFromTheFront_CutsPastTheShield()
+        {
+            _cfg = NoWaves();
+            Characters.Apply(_cfg, PlayerCharacter.Reaper);
+            _sim = new RedlineSim(_cfg, Box(60, 20));
+            Teleport(_sim, 20f, 1f);
+            var e = ShieldAt(21.6f, -1); // shield faces the Reaper
+
+            StrikeOnce();
+
+            Assert.Less(e.Hp, e.MaxHp, "the scythe reaches over the shield");
+            Assert.IsFalse(Saw(_sim, SimEventType.ShieldBlock));
+        }
+
+        [Test]
         public void Shield_StrikeFromBehind_Damages()
         {
             var e = ShieldAt(21.6f, 1); // shield faces away from the player

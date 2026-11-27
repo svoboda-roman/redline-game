@@ -140,6 +140,8 @@
     "reaperHealPerHit": 1,
     "attackOnHook": 1,
     "reaperAttackOnHook": 0,
+    "attackPiercesShield": 0,
+    "reaperAttackPiercesShield": 1,
     "reaperMaxHpDelta": -50,
     "playerMaxHp": 100,
     "invulnTime": 1.0,

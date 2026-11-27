@@ -81,6 +81,8 @@ namespace Redline.Game.Render3D.Integration
             if (Environment.GetEnvironmentVariable("REDLINE_GAME3D_SPIKESOAK") is string spikeMin) { yield return SpikeSoak(float.Parse(spikeMin)); Finish(0); yield break; }
             // REDLINE_GAME3D_STORY: story-mode evidence only (start, checkpoints, lever, bridge, lift, fire), then exit.
             if (Environment.GetEnvironmentVariable("REDLINE_GAME3D_STORY") != null) { yield return StoryShots(); Finish(0); yield break; }
+            // REDLINE_GAME3D_INTRO: the story intro cutscene, a shot every 2 s until the story map is up, then exit.
+            if (Environment.GetEnvironmentVariable("REDLINE_GAME3D_INTRO") != null) { yield return IntroShots(); Finish(0); yield break; }
             ReportClipImpacts();
             Call("StartRun");
             yield return Fight(3.0f);
@@ -340,12 +342,48 @@ namespace Redline.Game.Render3D.Integration
             Time.timeScale = 1f;
         }
 
+        private IEnumerator IntroShots()
+        {
+            Call("StartStory");
+            _drive = false;
+            var active = typeof(RedlineGame).GetProperty("IntroActive", BindingFlags.Instance | BindingFlags.NonPublic);
+            // REDLINE_GAME3D_INTRO_STEP=<s> / _FROM=<s>: denser shots from a point on (checking one scene frame by frame).
+            float step = 2f, from = 0f;
+            float.TryParse(Environment.GetEnvironmentVariable("REDLINE_GAME3D_INTRO_STEP"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var st);
+            float.TryParse(Environment.GetEnvironmentVariable("REDLINE_GAME3D_INTRO_FROM"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fr);
+            if (st > 0.05f) step = st;
+            if (fr > 0f) { from = fr; yield return Wait(fr); }
+            int n = 0;
+            for (float t = from; t < 240f; t += step)
+            {
+                yield return Wait(step);
+                bool on = active != null && (bool)active.GetValue(_game);
+                yield return Shot(Prefix + "intro-" + (n++).ToString("000") + ".png");
+                if (!on) break;
+            }
+            yield return Wait(1.5f);
+            yield return Shot(Prefix + "intro-chapter.png");
+            var waking = typeof(RedlineGame).GetProperty("WakeActive", BindingFlags.Instance | BindingFlags.NonPublic);
+            for (int k = 0; k < 14 && waking != null && (bool)waking.GetValue(_game); k++)
+            {
+                yield return Wait(1f);
+                yield return Shot(Prefix + "wake-" + k.ToString("00") + ".png");
+            }
+        }
+
         private IEnumerator StoryShots()
         {
             Call("StartStory");
             _drive = false;
             yield return Wait(1.5f);
             yield return Shot(Prefix + "story-start.png");
+            // The death line ("THE MOON SHINES NO MORE"), as shown when the player dies.
+            if (typeof(RedlineGame).GetField("_hud", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(_game) is RedlineHud deathHud)
+            {
+                deathHud.ShowDeathCard();
+                yield return Wait(0.5f);
+                yield return Shot(Prefix + "story-death.png");
+            }
             // A teaching pop-up (captures never trigger them on their own): shown, shot, closed.
             var tipsField = typeof(RedlineGame).GetField("_tips", BindingFlags.Instance | BindingFlags.NonPublic);
             if (tipsField?.GetValue(_game) is StoryTips tips)
@@ -362,6 +400,20 @@ namespace Redline.Game.Render3D.Integration
             for (int i = 0; i < s.Levers.Count; i++) spots.Add(("story-lever" + i, s.Levers[i]));
             if (s.BridgeCells.Count > 0) { var b = s.BridgeCells[s.BridgeCells.Count / 2]; spots.Add(("story-bridge", new Vec2(b.x + 0.5f, b.y + 1f))); }
             if (s.Lifts.Count > 0) spots.Add(("story-lift", new Vec2(s.Lifts[0].MinX + 1f, s.Lifts[0].Bottom)));
+            // Zone borders (gates, the chute out of the castle, the way up to the cathedral) and the landmarks.
+            Vec2 Floor(float x, int y)
+            {
+                int cx = (int)Mathf.Floor(x);
+                while (y > 1 && !sim.Map.IsSolid(cx, y - 1)) y--;
+                return new Vec2(x, y);
+            }
+            foreach (var p in ZonePortals.Find(sim.Map))
+            {
+                string n = "story-border-" + p.Low.ToString().ToLowerInvariant() + "-" + p.High.ToString().ToLowerInvariant();
+                spots.Add((n, p.Side ? Floor(p.Line + 0.5f, p.Min) : Floor((p.Min + p.Max) * 0.5f, p.Line - 1)));
+            }
+            foreach (var l in sim.Map.Zones.Landmarks)
+                spots.Add(("story-landmark-" + l.Kind.ToString().ToLowerInvariant(), Floor(l.X + 0.5f, l.Y + 1)));
             // Stand on solid ground within a few tiles of a fire trap, so it is in frame and the player does not fall away.
             bool foundFire = false;
             foreach (var f in s.FireCells)

@@ -197,7 +197,8 @@ namespace Redline.Game
             bool canToggle = Time.frameCount != _flowFrame && !_settingsScreen.Visible && !PerkMenuOpen;
             if (canToggle && _input.PausePressed)
             {
-                if (_flow == Flow.Playing) Pause();
+                if (_flow == Flow.Playing && IntroActive) FinishIntro();   // the story intro: the pause key skips it
+                else if (_flow == Flow.Playing) Pause();
                 else if (_flow == Flow.Paused) Resume();
             }
 
@@ -213,7 +214,7 @@ namespace Redline.Game
 
             // The sim steps only in Playing; in menus the presses are dropped so they cannot reach the run.
             bool stepping = _flow == Flow.Playing && !_screen.Visible && !(_tips != null && _tips.Visible)   // a story tip pop-up holds the game
-                            && !EpilogueActive;                                                          // so does the story's epilogue
+                            && !EpilogueActive && !IntroActive && !WakeActive;                           // so do the story's epilogue, intro and wake
             if (!stepping)
             {
                 _input.ClearLatched();
@@ -261,15 +262,19 @@ namespace Redline.Game
             if (_flow == Flow.Paused) { FrameProbe.End("paused"); return; } // the whole view is frozen behind the pause menu
             if (stepping && _story) StoryTick(dt);
             else if (_story && EpilogueActive && _flow == Flow.Playing && !_screen.Visible) EpilogueTick(dt);
+            else if (_story && IntroActive && _flow == Flow.Playing && !_screen.Visible) IntroTick(dt);
+            else if (_story && WakeActive && _flow == Flow.Playing && !_screen.Visible) WakeTick(dt);
             else if (stepping) AdvanceLevelAfterVictory(dt);
             FrameProbe.Mark("story");
 
             if (_render3D && MenuBackdropFlow) _pixelCam.SetTarget(MenuBackdrop.Drift(Time.time, Sim.Map, _camX, _camY)); // live menu backdrop
+            else if (_render3D && IntroActive) IntroCamera(dt);   // the story intro aims its own shots
             else UpdateCamera(dt);
             var feet = InterpolatedFeet();
             _actors.Sync(Sim, feet, _drawEnemyFeet, dt);
             FrameProbe.Mark("camera+actors");
             _orbs.Sync(Sim, _toDraw, Time.time);
+            TrackZone();
             if (_render3D) _arena3D?.Update(dt, _pixelCam.CameraPosition);
             else _arena.Update(dt, _camera.transform.position);
             FrameProbe.Mark("arena");
@@ -278,6 +283,25 @@ namespace Redline.Game
             FrameProbe.Mark("effects");
             if (FrameProbe.On && Sim != null)
                 FrameProbe.End($"steps={probeSteps} state={Sim.State} player={Sim.Player.X:F1},{Sim.Player.Y:F1} v={Sim.Player.Vx:F1},{Sim.Player.Vy:F1} hp={Sim.Player.Hp} enemies={Sim.Enemies.Count} shots={Sim.Projectiles.Count} events={Sim.Events.Count}");
+        }
+
+        private ZoneTracker _zoneTracker;
+        private RedlineSim _zoneTrackerSim;
+
+        /// <summary>
+        /// Writes the zone's name across the screen when a run starts and whenever the player walks into another zone
+        /// (crypt, castle, meadow, cathedral). Not in the menu backdrop or the training rooms.
+        /// </summary>
+        private void TrackZone()
+        {
+            if (Sim == null || _flow != Flow.Playing || MenuBackdropFlow || _training != null || IntroActive) return;
+            if (_zoneTracker == null || _zoneTrackerSim != Sim)
+            {
+                _zoneTracker = new ZoneTracker(Sim.Map.Zones);
+                _zoneTrackerSim = Sim;
+            }
+            if (_zoneTracker.Update(Sim.Player.X, Sim.Player.Y))
+                _hud.ShowZoneTitle(ZoneNames.Title(_zoneTracker.Current));
         }
 
         // ------------------------------------------------------------------ interpolation

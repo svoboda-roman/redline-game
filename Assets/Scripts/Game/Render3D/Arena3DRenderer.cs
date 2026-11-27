@@ -146,12 +146,12 @@ namespace Redline.Game.Render3D
             foreach (int off in offsets) BuildCopy(off);
             Lap("copies");
 
-            if (_look.InkWash) InkLandscape(); // Arena3DInk.cs (sumi-e mountains)
+            if (_look.Gothic) { ZoneBackdrops(); ZonePortalProps(); } // Arena3DZones.cs, Arena3DPortals.cs
+            else if (_look.InkWash) InkLandscape(); // Arena3DInk.cs (sumi-e mountains)
             else if (_look.NeonStreet) NeonStreet(); // Arena3DNeonStreet.cs (variant A)
             else City();
             Lap("backdrop");
             SunsetBackdrop(); // Arena3DSunset.cs
-            BossBackdrop(); // Arena3DBossBackdrop.cs
             FloodWater();
             Haze();
             Rain();
@@ -204,7 +204,7 @@ namespace Redline.Game.Render3D
             UpdateShadows(camX - _level.localPosition.x);
             StreetUpdate(_time);
             InkUpdate(_time, dt);   // birds, mist (Arena3DTemple.cs)
-            BossBackdropUpdate(cameraPos);   // Arena3DBossBackdrop.cs
+            ZoneUpdate(dt, cameraPos);   // zone backdrops, fog / ambient (Arena3DZones.cs)
             for (int i = 0; i < _signalCount; i++)
             {
                 float s = Mathf.Repeat(_time * 0.9f + _signalPhase[i], 1f);
@@ -283,6 +283,7 @@ namespace Redline.Game.Render3D
             _puddleMat.SetFloat("_Cutoff", 0.25f);
             _puddleMat.SetFloat("_Metallic", 0.2f);
             SurfaceMaterials(); // deck, wall, fascia, slab top, structure, clutter (Arena3DStructure.cs)
+            if (_look.Gothic) ZoneMaterials(); // per-zone tiles and spikes (Arena3DZones.cs)
         }
 
         private void Environment()
@@ -319,6 +320,13 @@ namespace Redline.Game.Render3D
 
         private void BuildLevelMeshes()
         {
+            if (_look.Gothic)
+            {
+                BuildZoneLevelMeshes();   // per-zone boxes, deck, spikes, edge trims (Arena3DZones.cs)
+                _cone = Own(Proto3DMeshes.Cone(2.1f, 5f));
+                BuildLampMeshes();
+                return;
+            }
             int w = _map.Width, h = _map.Height;
             var boxes = new List<Mesh>();
             var used = new bool[w, h];
@@ -431,8 +439,12 @@ namespace Redline.Game.Render3D
             var copy = new GameObject("Copy " + offsetX).transform;
             copy.SetParent(_level, false);
             copy.localPosition = new Vector3(offsetX, 0f, 0f);
-            Filled(MeshGo("level", copy, _levelMesh, _fasciaMat, _slabTopMat, _fasciaSideMat));
-            Filled(Hidden(MeshGo("deck", copy, _deckMesh, _wallMat, _deckMat)));
+            if (_look.Gothic) BuildZoneCopy(copy);   // Arena3DZones.cs
+            else
+            {
+                Filled(MeshGo("level", copy, _levelMesh, _fasciaMat, _slabTopMat, _fasciaSideMat));
+                Filled(Hidden(MeshGo("deck", copy, _deckMesh, _wallMat, _deckMat)));
+            }
             if (_spikeMesh.vertexCount > 0)
             {
                 if (_look.MetalPlatforms || _look.InkWash) Filled(MeshGo("spikes", copy, _spikeMesh, _spikeCollarMat, _spikeMat, _spikeTipMat));

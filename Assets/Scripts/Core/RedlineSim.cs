@@ -1191,7 +1191,7 @@ namespace Redline.Core
                 if (!InStrikeBox(e, minX, minY, maxX, maxY)) continue;
                 e.LastStrikeId = p.StrikeId;
                 e.SinceHit = 0f;
-                bool shielded = e.Kind == EnemyKind.Shield && ShieldBlocks(e);
+                bool shielded = e.Kind == EnemyKind.Shield && _cfg.attackPiercesShield == 0 && ShieldBlocks(e);
                 if (!shielded && CombatRules.CanDamage(tier, e.ArmorTier)) StrikeEnemy(p, e, tier);
                 else if (clanged == null) clanged = e;
             }
@@ -1231,7 +1231,7 @@ namespace Redline.Core
                 if (!e.Alive || !InStrikeBox(e, minX, p.Y, maxX, p.MaxY) || SlideAlreadyHit(p, e)) continue;
                 if (p.SlideHitCount < Player.MaxSlideHits) p.SlideHits[p.SlideHitCount++] = e;
                 e.SinceHit = 0f;
-                bool shielded = e.Kind == EnemyKind.Shield && ShieldBlocks(e);
+                bool shielded = e.Kind == EnemyKind.Shield && _cfg.attackPiercesShield == 0 && ShieldBlocks(e);
                 if (!shielded && CombatRules.CanDamage(tier, e.ArmorTier)) StrikeEnemy(p, e, tier, _cfg.slideDamageMultiplier);
                 else if (clanged == null) clanged = e;
             }

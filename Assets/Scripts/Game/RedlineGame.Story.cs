@@ -72,14 +72,27 @@ namespace Redline.Game
             _run = default;
             _runEnded = true;   // nothing to award: story runs never reach the points / upgrade screen
             ExtrasNewRun();
-            Sim = new RedlineSim(_runConfig, TileMap.Parse(asset.text));
-            if (resume) Sim.RestoreStoryProgress(GameSettings.Current.StoryCheckpoint, GameSettings.Current.StoryLevers);
+            // Every story start opens with the intro on its own stage (RedlineGame.Intro.cs); the story map loads after it.
+            var intro = IntroWanted ? Resources.Load<TextAsset>(IntroLevel) : null;
+            Sim = new RedlineSim(_runConfig, TileMap.Parse((intro != null ? intro : asset).text));
+            if (intro == null && resume) Sim.RestoreStoryProgress(GameSettings.Current.StoryCheckpoint, GameSettings.Current.StoryLevers);
             if (swap) BuildViews();   // also builds the arena
             OnLevelChanged();
             _tutorial.Hide();
             SetFlow(Flow.Playing);
-            _hud.ShowCallout(resume && Sim.StoryCheckpoint >= 0 ? "CHECKPOINT " + (Sim.StoryCheckpoint + 1) : "STORY", new Color(0.95f, 0.9f, 0.8f));
+            if (intro != null) StartIntro(resume);
+            else ShowStoryOpening(resume);
         }
+
+        /// <summary>The story map is up: the CHAPTER 1 card, and on CONTINUE the checkpoint it resumes from.</summary>
+        private void ShowStoryOpening(bool resume)
+        {
+            _hud.ShowChapterCard(StoryChapter, StoryChapterName);
+            if (resume && Sim.StoryCheckpoint >= 0) _hud.ShowCallout("CHECKPOINT " + (Sim.StoryCheckpoint + 1), new Color(0.95f, 0.9f, 0.8f));
+        }
+
+        /// <summary>The chapter card shown when the story starts (and on continuing it).</summary>
+        public const string StoryChapter = "CHAPTER 1", StoryChapterName = "HELL";
 
         private MenuScreen _storyMenu;
         private StoryTips _tips;
@@ -173,6 +186,7 @@ namespace Redline.Game
         {
             _tips?.Hide();
             StopEpilogue();
+            StopIntro();
             _hud.SetHint(null);
             _story = false;
             _storyProps?.Dispose();
@@ -215,7 +229,7 @@ namespace Redline.Game
                 case SimEventType.StoryRespawn:
                     StoryDeaths++;
                     SaveStoryProgress();
-                    _hud.ShowCallout("BACK TO THE CHECKPOINT", new Color(0.9f, 0.3f, 0.3f));
+                    _hud.ShowDeathCard();   // "THE MOON SHINES NO MORE" across the screen
                     _camX = Sim.Player.X;
                     _camY = Sim.Player.Y + 2.5f;
                     _prevRunId = -1;

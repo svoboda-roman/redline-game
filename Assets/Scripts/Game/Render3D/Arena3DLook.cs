@@ -114,6 +114,11 @@ namespace Redline.Game.Render3D
         public bool NeonStreet;
         /// <summary>Ink-wash (shan shui) world: paper sky, misty ink mountain ranges, pagodas, pines, moon (Arena3DInk.cs).</summary>
         public bool InkWash;
+        /// <summary>
+        /// Gothic world on top of the ink world's clean dressing: night palette, and per-zone painted pixel-art
+        /// backdrops, wall / platform textures and spikes from the level's ';zone' lines (Arena3DZones.cs).
+        /// </summary>
+        public bool Gothic;
         /// <summary>Fraction of street signs that are dead: dark, unlit, no halo (0..1).</summary>
         public float DeadSigns = 0.2f;
         /// <summary>
@@ -188,7 +193,7 @@ namespace Redline.Game.Render3D
         // black, and wet reflective decks. The samurai's art is untouched; his own lights (Actors3DView) keep him readable.
 
         /// <summary>Loop01 rooftop plant: hot pink sky over a yellow horizon, the sun low on the left.</summary>
-        public static Arena3DLook Loop01() => Inkize(new Arena3DLook
+        public static Arena3DLook Loop01() => Gothicize(Inkize(new Arena3DLook
         {
             Name = "Loop01",
             KeyDir = new Vector3(0.62f, -0.42f, 0.32f),   // +z: shadows fall back onto the deck, not off its front lip
@@ -196,10 +201,10 @@ namespace Redline.Game.Render3D
             SunOffset = new Vector2(-35f, 30f),
             Rain = 0.25f,
             Seed = 1234,
-        });
+        }));
 
         /// <summary>Loop02 Overpass, flooded: a redder sunset mirrored in the flood water, the sun on the right.</summary>
-        public static Arena3DLook Loop02() => Inkize(new Arena3DLook
+        public static Arena3DLook Loop02() => Gothicize(Inkize(new Arena3DLook
         {
             Name = "Loop02",
             KeyDir = new Vector3(-0.62f, -0.70f, 0.26f),   // +z: shadows fall back onto the deck
@@ -209,10 +214,10 @@ namespace Redline.Game.Render3D
             SunBottom = new Color(1.4f, 0.12f, 0.2f),
             Rain = 0.4f,
             Seed = 2234,
-        }, darker: true);
+        }, darker: true));
 
         /// <summary>Loop03 Gallery: a golden sunset, the sun centred and large.</summary>
-        public static Arena3DLook Loop03() => Inkize(new Arena3DLook
+        public static Arena3DLook Loop03() => Gothicize(Inkize(new Arena3DLook
         {
             Name = "Loop03",
             KeyDir = new Vector3(0.80f, -0.32f, 0.50f),
@@ -222,17 +227,17 @@ namespace Redline.Game.Render3D
             SunTop = new Color(1.4f, 1.1f, 0.4f),
             Rain = 0.1f,
             Seed = 3234,
-        });
+        }));
 
         /// <summary>Neutral sunset for Arena01 and Training.</summary>
-        public static Arena3DLook Neutral(string name = "Neutral") => Inkize(new Arena3DLook
+        public static Arena3DLook Neutral(string name = "Neutral") => Gothicize(Inkize(new Arena3DLook
         {
             Name = name,
             KeyDir = new Vector3(0.45f, -0.6f, -0.35f),
             SunOffset = new Vector2(-20f, 30f),
             Rain = 0.2f,
             Seed = 4234,
-        });
+        }));
 
 
         /// <summary>
@@ -301,6 +306,53 @@ namespace Redline.Game.Render3D
             l.FilmGrain = 0.07f;                          // paper fibre
             if (darker) l.FogDensity = 0.018f;
             if (!l.FloodWater) l.PuddleThreshold = 0.74f;   // dry stone paths: only the odd puddle
+            return l;
+        }
+
+        /// <summary>
+        /// The gothic night of the main menu's key art (cold blue-grey, fog, blood-red accents, warm candle light),
+        /// laid over <see cref="Inkize"/>'s clean dressing. The painted zone backdrops and tile textures carry the
+        /// look (Arena3DZones.cs); the lighting stays soft so the pixel art reads as painted. Fog and ambient here are
+        /// the start values: each zone eases them to its own.
+        /// </summary>
+        private static Arena3DLook Gothicize(Arena3DLook l)
+        {
+            l.Gothic = true;
+            l.SkyZenith = new Color(0.035f, 0.04f, 0.065f);
+            l.SkyHorizon = new Color(0.12f, 0.11f, 0.17f);
+            l.SkyGlow = new Color(0.02f, 0.015f, 0.03f);
+            l.FogColor = new Color(0.09f, 0.09f, 0.14f);
+            l.FogDensity = 0.012f;
+            l.FarGlow = new Color(0.2f, 0.18f, 0.26f);
+            l.HazeTint = l.FarGlow;
+            l.HazeStrength = 0.12f;
+            l.Ambient = new Color(0.36f, 0.36f, 0.43f);
+            l.Moon = new Color(0.72f, 0.78f, 1f);       // cold moonlight through the windows
+            l.MoonIntensity = 1.1f;
+            l.Sodium = new Color(1.4f, 0.7f, 0.3f);      // candle / lantern flame
+            l.Signal = new Color(1.4f, 0.62f, 0.25f);
+            l.DeckColor = new Color(0.36f, 0.37f, 0.42f);
+            l.WallColor = new Color(0.24f, 0.25f, 0.3f);
+            l.Rim = new Color(0.75f, 0.8f, 1f);
+            l.RimIntensity = 1.1f;
+            l.FrontFill = new Color(0.7f, 0.74f, 0.95f);
+            l.FrontFillIntensity = 0.45f;
+            l.FasciaSideFill = 0.35f;
+            l.MistStrength = 0.35f;
+            l.DustAmount = 0.06f;
+            l.FloorReflect = 0.08f;
+            l.PuddleReflect = 0.5f;
+            l.ReflectionIntensity = 0.6f;
+            l.Exposure = 0.78f;
+            l.Contrast = 18f;
+            l.Saturation = -8f;                          // the palette is already muted; keep the blood red
+            l.GradeShadows = new Vector4(0.95f, 0.97f, 1.08f, 0f);
+            l.GradeHighlights = new Vector4(1f, 0.98f, 0.96f, 0f);
+            l.BloomThreshold = 1.05f;
+            l.BloomIntensity = 0.4f;
+            l.BloomTint = new Color(1f, 0.9f, 0.85f);
+            l.Vignette = 0.32f;
+            l.FilmGrain = 0.03f;
             return l;
         }
 

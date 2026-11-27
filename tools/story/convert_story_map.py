@@ -304,6 +304,12 @@ def main(src, out):
         print('room', (x0, y0), 'enemies', len(used), 'of', n)
     with open(out, 'w', newline='\n') as f:
         f.write(';story\n;Story01 - converted from the user\'s drawing by tools/story/convert_story_map.py (1 px = 1 tile)\n')
+        # Look zones (Core/ZoneMap): crypt at the start, castle tower and ramparts (the hall above the chute too, so the
+        # chute down out of the castle is the way into the meadow), meadow hall, cathedral up top.
+        f.write(';zone castle\n;zone crypt 0 0 55 31\n;zone cathedral 200 60 300 131\n;zone castle 150 51 178 70\n;zone meadow 172 0 365 59\n')
+        # Landmarks where the zones meet: the cathedral front under the shaft up to Bill, the castle's last tower
+        # standing behind the meadow hall just past the chute.
+        f.write(';landmark facade 209 29\n;landmark tower 228 29\n')
         for row in grid:
             f.write(''.join(row) + '\n')
     print('wrote', out, tw, 'x', th)

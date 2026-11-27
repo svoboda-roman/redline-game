@@ -43,6 +43,7 @@ namespace Redline.Core
             cfg.baseDamage *= cfg.reaperDamageMultiplier;
             cfg.healPerHit = cfg.reaperHealPerHit;
             cfg.attackOnHook = cfg.reaperAttackOnHook;
+            cfg.attackPiercesShield = cfg.reaperAttackPiercesShield;
             cfg.playerMaxHp = Math.Max(1, cfg.playerMaxHp + cfg.reaperMaxHpDelta);
         }
     }

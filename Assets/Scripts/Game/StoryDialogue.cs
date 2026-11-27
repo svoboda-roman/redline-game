@@ -22,7 +22,7 @@ namespace Redline.Game
         private const float MinShowTime = 0.35f;
 
         private VisualElement _root;
-        private Label _speaker, _line, _prompt;
+        private Label _speaker, _line, _prompt, _skip;
         private string _full = "";
         private float _shownFor, _typed;
         private float _doneFor;
@@ -32,6 +32,20 @@ namespace Redline.Game
 
         /// <summary>Seconds a finished line stays before it closes by itself (0 = wait for a press).</summary>
         public float AutoAdvance;
+
+        /// <summary>A small hint in the top-right corner while lines show (the intro: "ESC  SKIP"); null hides it.</summary>
+        public string SkipHint
+        {
+            get => _skipHint;
+            set
+            {
+                _skipHint = value;
+                if (_skip == null) return;
+                _skip.text = value ?? "";
+                _skip.style.display = string.IsNullOrEmpty(value) ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+        }
+        private string _skipHint;
 
         /// <summary>True while the game is paused: the line waits and ignores presses (they belong to the pause menu).</summary>
         public bool Held;
@@ -63,13 +77,23 @@ namespace Redline.Game
             box.Add(_line);
             box.Add(_prompt);
             _root.Add(box);
+            _skip = MenuKit.Text("", MenuKit.Bold, MenuKit.Label - 12, MenuKit.Dim);
+            _skip.style.position = Position.Absolute;
+            _skip.style.right = 34f;
+            _skip.style.top = 26f;
+            _skip.style.display = DisplayStyle.None;
+            _root.Add(_skip);
             Hide();
         }
 
-        /// <summary>Shows one line from <paramref name="speaker"/> (name drawn in <paramref name="nameColor"/>).</summary>
+        /// <summary>
+        /// Shows one line from <paramref name="speaker"/> (name drawn in <paramref name="nameColor"/>); an empty speaker is
+        /// the narrator (no name line).
+        /// </summary>
         public void Say(string speaker, string line, Color nameColor)
         {
-            _speaker.text = speaker;
+            _speaker.text = speaker ?? "";
+            _speaker.style.display = string.IsNullOrEmpty(speaker) ? DisplayStyle.None : DisplayStyle.Flex;
             _speaker.style.color = nameColor;
             _full = line ?? "";
             _line.text = "";

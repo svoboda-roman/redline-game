@@ -1,5 +1,5 @@
-"""Kamikaze: small hunched runner (body 0.9 x 1.0) strapped with glowing red charges. Gas-mask hood
-with amber eyes, a rack of red canisters on the back and a belt of charges across the chest.
+"""Kamikaze: the plague-bloated (body 0.9 x 1.0), a villager swollen with hellfire rot: a distended gut and back
+hump studded with glowing boils, lolling head with a sewn mouth and one burned-out eye.
 
 States: idle (twitchy), rush (fast run), lunge (leap), fuse (trembling, red glow pulsing), death.
 Visibility groups: fuse (enlarged charge glow), spark0/spark1.
@@ -11,33 +11,81 @@ import kit  # noqa: E402
 from kit import part, cat, box, tube, ellipsoid, ecyl, shell, lathe, extrude2d, S, C, TAU  # noqa: E402
 
 
+def _ring(cx, cz, r0, r1, n, skip=(), y0=0.0, t=0.012, a_off=0.0, fill=0.8):
+    """Flat ring in the XZ plane (faces the camera) built from n arc segments; indices in skip are missing."""
+    import math
+    seg = []
+    for j in range(n):
+        if j in skip:
+            continue
+        a0 = a_off + TAU * j / n
+        pts = []
+        for t_ in (0, 1):
+            a = a0 + t_ * TAU / n * fill
+            pts.append((cx + r1 * math.cos(a), cz + r1 * math.sin(a)))
+        for t_ in (1, 0):
+            a = a0 + t_ * TAU / n * fill
+            pts.append((cx + r0 * math.cos(a), cz + r0 * math.sin(a)))
+        seg.append(extrude2d(pts, y0, t))
+    return cat(*seg)
+
+
+def _wing(root, span, drop, y0, t=0.02, feathers=6, ragged=0.0):
+    """Folded wing seen from the side (XZ plane): a leading edge up and back from root, feathers hanging down."""
+    rx, rz = root
+    elbow = (rx - span * 0.35, rz + drop * 0.9)
+    tip = (rx - span, rz + drop * 0.55)
+    pts = [(rx, rz), elbow, tip]
+    for k in range(feathers + 1):
+        u = k / feathers
+        x = tip[0] + (rx - 0.02 - tip[0]) * u
+        z = tip[1] - drop * (0.55 + 0.9 * (1 - abs(u - 0.35))) - (ragged * (k % 2))
+        pts.append((x, z))
+        if k < feathers:
+            pts.append((x + (rx - tip[0]) / feathers * 0.5, z + drop * 0.35))
+    pts.append((rx, rz - drop * 0.25))
+    return extrude2d(pts, y0, t)
+
+
+def _claws(side, n=3, length=0.09, r=0.012, spread=0.022):
+    w = 'wr_' + side
+    return [tube((0.02, (k - (n - 1) / 2) * spread, -0.06), (0.06, (k - (n - 1) / 2) * spread * 1.3, -0.06 - length), r, 0.002, 6)
+            for k in range(n)]
+
+
 def build():
     rp = kit.humanoid(thigh=0.24, shin=0.24, ankle=0.06, hip_w=0.07, spine=0.09, chest=0.13, neck=0.12, head=0.05,
                       sh_w=0.14, sh_z=0.10, upper=0.19, fore=0.18)
     kit.set_rig(rp)
-    kit.legs(thigh_mat='cloth', shin_mat='cloth', r=(0.06, 0.048, 0.045, 0.035), boot=(0.15, 0.07, 0.06), shin_guard='olive')
-    kit.arms({'R': ('cloth', 'cloth'), 'L': ('cloth', 'cloth')}, r=(0.04, 0.034, 0.036, 0.03), hand=(0.055, 0.05, 0.06))
-    part('hips', 'pelvis_geo', 'pelvis', 'cloth', ellipsoid((0, 0, -0.01), (0.10, 0.11, 0.08)))
-    part('belly', 'spine_geo', 'spine', 'olive', ellipsoid((0.0, 0, 0.05), (0.10, 0.11, 0.09)))
-    part('torso', 'chest_geo', 'chest', 'olive', ellipsoid((0.0, 0, 0.03), (0.12, 0.14, 0.12)))
-    part('harness', 'chest_geo', 'chest', 'helmet', cat(ecyl((0, 0), -0.05, -0.02, 0.125, 0.145, 18),
-                                                      box((0.05, -0.06, 0.03), (0.2, 0.025, 0.03), (0, 50, 0))))
-    # charges: back rack (3 canisters) + chest belt (2) — the red read of this enemy
-    rack = [tube((-0.16, y, -0.08), (-0.16, y, 0.16), 0.042, 0.042, 12) for y in (-0.07, 0.0, 0.07)]
-    part('rack_frame', 'chest_geo', 'chest', 'gunmetal', box((-0.12, 0, 0.04), (0.03, 0.22, 0.26)))
-    part('charges_back', 'chest_geo', 'chest', 'charge', cat(*rack))
-    part('rack_caps', 'chest_geo', 'chest', 'gunmetal', cat(*[ecyl((-0.16, y), 0.15, 0.19, 0.046, 0.046, 12) for y in (-0.07, 0.0, 0.07)]))
-    part('charges_front', 'chest_geo', 'chest', 'charge', cat(box((0.12, -0.05, -0.02), (0.04, 0.05, 0.08)),
-                                                            box((0.11, 0.05, -0.02), (0.04, 0.05, 0.08))))
-    part('fuse_glow', 'chest_geo', 'chest', 'charge', cat(ellipsoid((-0.17, 0, 0.04), (0.08, 0.16, 0.17)),
-                                                        ellipsoid((0.13, 0, -0.02), (0.05, 0.10, 0.08))), group='fuse')
-    part('wire', 'chest_geo', 'chest', 'strip', tube((-0.14, -0.08, 0.17), (0.02, -0.1, 0.22), 0.008, 0.008, 6))
+    # the plague-bloated: a villager swollen with hellfire rot, boils glowing through the skin, ready to burst
+    kit.legs(thigh_mat='pale', shin_mat='pale', boot_mat='ash', r=(0.05, 0.04, 0.04, 0.03), boot=(0.14, 0.07, 0.05))
+    kit.arms({'R': ('pale', 'pale'), 'L': ('pale', 'pale')}, r=(0.034, 0.028, 0.03, 0.025), hand=(0.06, 0.05, 0.06), hand_mat='pale')
+    for s in 'RL':
+        part('claws_' + s, 'wr_' + s, 'wr_' + s, 'bone', cat(*_claws(s, length=0.05, r=0.009)))
+    part('hips', 'pelvis_geo', 'pelvis', 'shroud', ellipsoid((0, 0, -0.01), (0.10, 0.11, 0.08)))
+    part('rags', 'pelvis_geo', 'pelvis', 'shroud', shell((0, 0), -160, 160, [(0.0, 0.11, 0.12), (-0.14, 0.13, 0.14)], 12,
+         jag=[0.0, -0.03, 0.01, -0.04, 0.0, -0.02, 0.01, -0.04, 0.0, -0.03, 0.01, -0.02, 0.0]))
+    part('belly', 'spine_geo', 'spine', 'pale', ellipsoid((0.06, 0, 0.06), (0.17, 0.16, 0.15)))
+    part('veins', 'spine_geo', 'spine', 'olive', cat(*[tube((0.20, y, -0.02), (0.18, y * 1.4, 0.16), 0.008, 0.004, 5) for y in (-0.05, 0.0, 0.06)]))
+    part('torso', 'chest_geo', 'chest', 'pale', ellipsoid((0.0, 0, 0.03), (0.12, 0.14, 0.12)))
+    # glowing boils on the gut and a hump of them on the back (the charge)
+    boils_front = [((0.22, -0.06, 0.08), 0.035), ((0.21, 0.07, 0.02), 0.03), ((0.19, -0.02, -0.06), 0.028)]
+    part('charges_front', 'spine_geo', 'spine', 'charge', cat(*[ellipsoid(c, (r, r, r)) for c, r in boils_front]))
+    part('hump', 'chest_geo', 'chest', 'pale', ellipsoid((-0.12, 0, 0.06), (0.11, 0.13, 0.13)))
+    boils_back = [((-0.21, -0.05, 0.10), 0.04), ((-0.20, 0.06, 0.02), 0.035), ((-0.16, 0.0, 0.18), 0.03), ((-0.22, 0.0, -0.03), 0.028)]
+    part('charges_back', 'chest_geo', 'chest', 'charge', cat(*[ellipsoid(c, (r, r, r)) for c, r in boils_back]))
+    part('fuse_glow', 'chest_geo', 'chest', 'charge', cat(ellipsoid((-0.17, 0, 0.06), (0.09, 0.16, 0.17)),
+                                                        ellipsoid((0.20, 0, -0.10), (0.06, 0.12, 0.10))), group='fuse')
+    part('ribs', 'chest_geo', 'chest', 'bone', cat(*[box((0.11, 0, z), (0.02, 0.17, 0.012), (0, 8, 0)) for z in (0.03, 0.065)]))
+    # head: lolling, swollen, mouth sewn shut, one eye burned out
     H = 'head_geo'
-    part('neck_m', H, 'head', 'cloth', tube((0, 0, -0.08), (0, 0, 0.0), 0.035, 0.035))
-    part('hood', H, 'head', 'cloth', ellipsoid((-0.01, 0, 0.04), (0.085, 0.08, 0.085)))
-    part('mask', H, 'head', 'gunmetal', ellipsoid((0.04, 0, 0.02), (0.06, 0.065, 0.06)))
-    part('filter', H, 'head', 'helmet', tube((0.08, -0.01, -0.02), (0.13, -0.01, -0.04), 0.028, 0.024, 10))
-    part('eyes', H, 'head', 'eye', cat(box((0.09, -0.03, 0.04), (0.02, 0.025, 0.022)), box((0.09, 0.03, 0.04), (0.02, 0.025, 0.022))))
+    part('neck_m', H, 'head', 'pale', tube((0, 0, -0.08), (0, 0, 0.0), 0.035, 0.03))
+    part('head_m', H, 'head', 'pale', ellipsoid((0.02, 0, 0.04), (0.085, 0.08, 0.08)))
+    part('head_boil', H, 'head', 'charge', ellipsoid((-0.04, -0.05, 0.09), (0.03, 0.03, 0.03)))
+    part('hood', H, 'head', 'shroud', shell((0, 0), 100, 260, [(0.10, 0.07, 0.08), (-0.06, 0.10, 0.10)], 10))
+    part('mouth', H, 'head', 'helmet', box((0.10, 0, -0.01), (0.012, 0.06, 0.012)))
+    part('stitch', H, 'head', 'olive', cat(*[box((0.105, y, -0.01), (0.012, 0.008, 0.035)) for y in (-0.02, 0.0, 0.02)]))
+    part('eyes', H, 'head', 'eye', cat(box((0.095, -0.03, 0.05), (0.02, 0.025, 0.022)), box((0.09, 0.03, 0.045), (0.02, 0.015, 0.012))))
     sp = [[((-0.2, -0.15, 0.22), 60), ((0.15, -0.1, 0.1), 20)], [((-0.1, -0.15, 0.25), 110), ((0.18, -0.1, -0.05), -30)]]
     for k, st in enumerate(sp):
         part('spark%d' % k, 'chest_geo', 'chest', 'spark', cat(*[box(c, (0.07, 0.02, 0.016), (0, -a, 0)) for c, a in st]),

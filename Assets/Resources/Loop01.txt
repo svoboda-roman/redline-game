@@ -1,3 +1,4 @@
+;zone castle
 ;wrap
 ;Loop01 - a ring in six sections (x ranges):
 ;  0-15 runway (start)  16-31 hook gate over a spike trench  32-47 fight pocket, brute guards the exit
